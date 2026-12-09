@@ -71,6 +71,10 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 - 项目规范证据；
 - migration 影响。
 
+后端数据模型适用时，从已确认设计判定是否有模型变更。有变更时，检查 `数据模型变更前后对照` 所需的事实：物理表或存储、变更对象、增删改、变更前后及设计依据。使用 `数据模型变更与 SQL` 小节或已确认设计中的等价证据。只改排序或显示名等模型行为或元数据时，也要核对前后状态并保留无表结构变更的结论。已确认无模型变更时记录依据。
+
+无法判定是否有模型变更，或变更前或变更后证据缺失时，按下方设计不足处理。仅有最终字段定义，不能推断旧值；仅有“无表结构变更”，不能推断模型未变。
+
 若适用信息不足，不生成或覆盖 `review.md`。输出“无法生成 review.md”、逐项缺失内容、需要修订的精确 design 章节，以及“返回 `fp-brainstorm` 做定点修订并重新确认设计”。不得只写“设计不完整”或“请补充信息”，不得重新扫描代码库、修改设计或自行补齐字段。
 
 适用的复杂度依据、简化取舍或代码草图必要说明缺失时，沿用上述 targeted revision；只依据 canonical design 评审，不扫描源码补证，不编造精简方案，不新增 debt 产物。
@@ -81,10 +85,12 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 按模板写入 `fp-docs/changes/<slug>/review.md`，覆盖全部实际端。生成独立可读的完整评审文档，将决策统计、评审关注点、建议评审顺序和建议抽查路径组织进完整主线；不得复制台账行或机械复制叙述性设计正文。只有 review template 授权的模型代码或完整字段定义表可以从 canonical design 精确摘录一种，不得重复字段事实或编造设计事实。
 
+`数据模型变更前后对照` 提炼本次变化，保留已确认的两侧状态和正文锚点。`review.md` 不展示 SQL 草案；评审者可沿设计依据查看后端详细设计中的 SQL。
+
 生成成功后报告实际 `review.md` 路径，并展示评审结论、业务和技术主线、主要风险与建议评审顺序。单独触发时在此结束；`fp-start` 调用时返回其写入后设计确认步骤。
 
 ## 边界与恢复
 
 - 本 skill 是只读 canonical-design Consumer，不是 second design finalizer：不得重新扫描代码库，不得重推导决策，不得修改设计文件或 Decision Ledger，不得改变台账状态或推进任何阶段；`fp-start` 调用后继续其设计确认流程。
 - 幂等刷新只在设计充分性检查通过后成立：重复运行可按当前 canonical design 重新生成并覆盖唯一 `review.md`。设计充分性检查失败时必须保留任何已有 `review.md`，不得写入或覆盖部分评审。
-- 若发现 `review.md` 复制台账行、机械复制设计正文、残留 `<...>` 占位符、产生第二个设计入口，或超出 500 lines / 30,000 characters，则不得交付；在不修改设计事实的前提下重新生成。若根因是 canonical design 信息不足，按缺失清单返回 `fp-brainstorm` 定点修订并重新确认。
+- 若发现 `review.md` 复制台账行、机械复制设计正文、展示 SQL 草案、遗漏适用的数据模型变更前后对照、残留 `<...>` 占位符、产生第二个设计入口，或超出 500 lines / 30,000 characters，则不得交付；在不修改设计事实的前提下重新生成。若根因是 canonical design 信息不足，按缺失清单返回 `fp-brainstorm` 定点修订并重新确认。
