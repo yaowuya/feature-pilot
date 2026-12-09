@@ -451,6 +451,7 @@ foreach ($command in $commands) {
 $expectedTriggerOnlyDescriptions = @{
     'fp-archive' = 'Use when a completed FeaturePilot change has passed final review and the user wants to archive its artifacts and update project history.'
     'fp-brainstorm' = 'Use when an approved FeaturePilot proposal needs backend and/or frontend technical design before task planning.'
+    'fp-commit' = '提交代码时必须加载 fp-commit。Use when the user says 提交代码, asks to review and commit current changes, or explicitly invokes fp-commit or fp-commit auto.'
     'fp-explore' = 'Use when a user asks to investigate repository facts, behavior, options, constraints, or risks without modifying files or advancing a FeaturePilot workflow.'
     'fp-propose' = 'Use when a FeaturePilot change needs a reviewable proposal derived from an approved PRD or confirmed feature description before technical design.'
     'fp-quick' = 'Use when a user wants a small, local feature change, bug fix, or refinement handled without the full FeaturePilot proposal-design-plan document chain.'
@@ -478,6 +479,11 @@ foreach ($skill in $skills) {
     Assert-Condition ($skillText.Contains($anchoredWorkspaceContract)) "$($skill.Name)/SKILL.md does not load the anchored shared workspace contract"
 }
 
+$frontendReuseIntakeValidator = Join-Path $root 'scripts\test-frontend-reuse-intake-contract.ps1'
+Assert-Condition (Test-Path $frontendReuseIntakeValidator) 'focused frontend reuse/source-intake validator is missing'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $frontendReuseIntakeValidator
+Assert-Condition ($LASTEXITCODE -eq 0) 'focused frontend reuse/source-intake validator failed'
+
 $readmeDocsContractValidator = Join-Path $root 'scripts\test-readme-docs-contract.ps1'
 Assert-Condition (Test-Path $readmeDocsContractValidator) 'focused README/docs contract validator is missing'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $readmeDocsContractValidator
@@ -490,6 +496,11 @@ foreach ($cursorSuite in @('test-cursor-plugin.ps1', 'test-cursor-install.ps1'))
     & powershell -NoProfile -ExecutionPolicy Bypass -File $cursorValidator
     Assert-Condition ($LASTEXITCODE -eq 0) "Cursor validator failed: $cursorSuite"
 }
+
+$dbAdapterValidator = Join-Path $root 'scripts\test-db-adapter-contract.ps1'
+Assert-Condition (Test-Path $dbAdapterValidator) 'focused fp-db-adapter contract validator is missing'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $dbAdapterValidator
+Assert-Condition ($LASTEXITCODE -eq 0) 'focused fp-db-adapter contract validator failed'
 
 $agentsRouterValidator = Join-Path $root 'scripts\test-agents-router-contract.ps1'
 Assert-Condition (Test-Path $agentsRouterValidator) 'focused AGENTS router validator is missing'
@@ -601,6 +612,11 @@ Assert-Condition (
 ) 'focused design-review contract validator must use UTF-8 BOM'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $designReviewContractValidator
 Assert-Condition ($LASTEXITCODE -eq 0) 'focused design-review contract validator failed'
+
+$ubModeContractValidator = Join-Path $root 'scripts\test-ub-mode-contract.ps1'
+Assert-Condition (Test-Path $ubModeContractValidator) 'focused ub-mode contract validator is missing'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $ubModeContractValidator
+Assert-Condition ($LASTEXITCODE -eq 0) 'focused ub-mode contract validator failed'
 
 $prdBusinessContractValidator = Join-Path $root 'scripts\test-prd-business-contract.ps1'
 Assert-Condition (Test-Path $prdBusinessContractValidator) 'focused PRD business contract validator is missing'

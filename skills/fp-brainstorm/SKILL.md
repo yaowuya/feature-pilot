@@ -6,7 +6,8 @@ description: Use when an approved FeaturePilot proposal needs backend and/or fro
 
 插件资源锚定、`${CLAUDE_PLUGIN_ROOT}` 路径映射与缺失即停止规则见 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md`；不要在消费者项目中搜索 `skills/**`。
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before acting; it owns root resolution, `fp-docs/manifest.md` read order, lazy context, stale-intel evidence, precedence, neutrality, compatibility, and artifact ownership. Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` before resolving proposal or design artifacts; it owns canonical form selection, split manifests, hard limits, conversion, and historical-layout rejection. Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/decision-ledger.md` before architecture questions; it owns the Decision Ledger status set, per-item confirmation, separate write authorization, persisted terminal evidence, and recovery behavior.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before acting; it owns root resolution, `fp-docs/manifest.md` read order, lazy context, stale-intel evidence, precedence, neutrality, compatibility, and artifact ownership. Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` before resolving proposal or design artifacts; it owns canonical form selection, split manifests, hard limits, conversion, and historical-layout rejection. Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/decision-ledger.md` before architecture questions; it owns the Decision Ledger status set, per-item confirmation, separate write authorization, persisted terminal evidence, and recovery behavior. Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/ub-mode.md` Design branch before comparing options or writing the technical design.
+For a new frontend module, frontend refactor, or new frontend source files, read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/frontend-reuse-contract.md` once; derive the source-backed reuse decisions before component questions and keep their single owner in frontend design. New-module directory confirmation belongs to Plan, not this design interview.
 ---
 
 # FeaturePilot Brainstorm
@@ -31,6 +32,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 - 字段长度常量、字段类型和序列化惯例，以及字段与存储选择理由；
 - 显式字段与继承字段，以及是否重复存储；
 - 逻辑模型与实际物理表；
+- 涉及关系型表结构变更时，从生效配置和现有迁移核对目标数据库、方言和影响语法的版本或兼容模式；
 - `null`、`blank`、默认值、索引、联合约束和排序；
 - 主要查询模式、过滤/排序/关联字段，以及查询模式与索引映射；
 - 审计、软删除和软删除后的唯一性含义；
@@ -146,6 +148,8 @@ return-to: <fp-brainstorm + same D-NNN/checkpoint>
 
 方案比较必须遵循 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engineering-quality.md`：先说明满足当前验收的最简单可行方案，优先复用现有代码与框架能力。新增抽象、分层、组件、依赖、缓存、异步或配置，必须指出当前需求、已有实际变体或可验证性能约束的证据；“未来可能需要”不能单独作为依据，方案比较也不要求另造架构。
 
+方案形态同时遵循 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/ub-mode.md` 的 Design 分支：先给出数据形状和能通过当前验收的最小方案，再给出从一开始就会采用的结构，并拆成可核验单元。两个方案因同一前提失败时，先用一句话写下该前提。该结构改变已确认 proposal 的行为、接口、架构或验收时，先记入 Decision Ledger 并等待确认。
+
 有意延后复杂能力时，在既有架构决策或风险 owner 中说明简化内容与原因、适用上限、可验证的升级触发条件和升级方向；其他位置只链接。没有延后项时写“无”。简化不得削减当前验收、安全、权限隔离或数据一致性；不另建 debt 文件、表或状态机。新的取舍仍按对应 `D-NNN` 确认。
 
 ### 第四步：展示与分离技术设计 (前后端分离)
@@ -199,6 +203,13 @@ Frontend design 必须让以下三个视觉连续性小节各出现恰好一次�
 
 每个 actual-end 的 detailed owner 必须填写 `设计范围适用性`。架构主线、核心对象与职责、具体风险或无风险结论，以及验证方案是必填范围，始终拥有 canonical owner section 与证据。数据模型、状态/并发、接口/权限/兼容和前端是条件范围：适用时记录 owner 并写对应章节；不适用时 owner 为 `N/A`，由 inventory 行持有证据化理由并省略正文。每个 owner 只负责本范围事实，不得跨范围复制内容。
 
+后端数据模型适用时，逐节确认须展示 `数据模型变更与 SQL`。结合当前模型和迁移证据，按物理表或存储列出表、字段、索引、约束和模型级逻辑或元数据的本次变更，写清每项的变更前后及依据。
+
+- 有关系型表结构变更时，逐项展示对应的 `sql` 草案。注明已确认的目标数据库、方言和影响语法的版本或兼容模式。已确认支持多个库时逐库展示。SQL 供设计评审，不得执行或当作实库验证结果。
+- 只有逻辑或元数据变化且物理表不变时，保留模型变更对照，并写明“无表结构变更”及依据。已证实无模型变更时，写明依据并省略对照表和 SQL。
+- 无法判定是否有模型变更、缺少任一状态的依据，或影响 SQL 的方言信息未确定时，先展示有依据的部分，按既有 `D-NNN` 确认补齐后再确认并写入本节。
+- 变更表和 SQL 与已有模型定义归属同一个后端详细正文 owner。Small form 写入 `design/backend.md`，split form 写入 manifest 登记的数据模型分片。
+
 在现有架构主线、决策和风险章节交代上述复杂度依据与简化边界；验证方案覆盖这些边界。设计中的代码草图同步包含共享工程质量契约要求的 docstring 和必要注释，说明职责、非显然约束及取舍原因，供后续计划与实现沿用；不得用逐行翻译代码充数。
 
 按下方"设计文档格式"逐节展开，**每节展示后等待用户确认**，并将相关 `D-NNN` 更新为有来源和确认凭据的终态。章节审阅不能替代未决决策的逐项确认；任何 `needs-user-confirmation` 必须先被解决。
@@ -233,6 +244,8 @@ The explicit pre-write gate covers the selected form, exact target paths, `desig
 #### Post-write handoff
 
 Post-write verification rejects dual forms, indirect change-index links, incomplete manifests, duplicate visual ownership, hard-limit violations, and residual obsolete paths.
+
+在同一次写入后核验中，核对适用的后端模型变更与 SQL 均在详细正文，且与用户确认的内容一致。
 
 写入后用工具做一次有界核验：`design/00-index.md` 直接链接每个实际端的选定 entry；每端恰有 small 或 split 一种 form；split manifest 中每个 listed fragment 存在且每个 sibling Markdown 被列出一次；所有文件满足 500 lines 与 30,000 characters；视觉三小节各有唯一 owner；转换时 obsolete path 已移除。然后报告实际写入路径并输出：`✅ 设计文件已写入，返回 fp-start 进行产物核验与确认`。不得输出或暗示“进入计划阶段”，不得启动 `fp-plan`；只有外层 `fp-start` 获得写入后产物确认后才能推进阶段。
 

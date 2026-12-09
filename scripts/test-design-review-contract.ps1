@@ -120,6 +120,10 @@ function Assert-ReviewSkillContract([string]$text, [string]$surface) {
         '项目规范证据'
         'migration 影响'
     ) "$surface Step 3 applicable/model scope"
+    Assert-Anchors $step3Body @(
+        '数据模型变更前后对照'
+        '无法判定是否有模型变更，或变更前或变更后证据缺失时，按下方设计不足处理'
+    ) "$surface model-change evidence gate"
 
     $insufficiencyContract = '若适用信息不足，不生成或覆盖 `review.md`。输出“无法生成 review.md”、逐项缺失内容、需要修订的精确 design 章节，以及“返回 `fp-brainstorm` 做定点修订并重新确认设计”。不得只写“设计不完整”或“请补充信息”，不得重新扫描代码库、修改设计或自行补齐字段。'
     Assert-Condition ($step3Body.Contains($insufficiencyContract)) "$surface Step 3 lost the exact insufficiency response"
@@ -136,6 +140,7 @@ function Assert-ReviewSkillContract([string]$text, [string]$surface) {
     ) "$surface Step 4 generation order"
     Assert-Condition ($step4Body.Contains('不得复制台账行或机械复制叙述性设计正文')) "$surface lost the narrative no-copy boundary"
     Assert-Condition ($step4Body.Contains('模型代码或完整字段定义表可以从 canonical design 精确摘录一种')) "$surface lost the authorized exact field-carrier excerpt"
+    Assert-Anchors $step4Body @('数据模型变更前后对照', '`review.md` 不展示 SQL 草案') "$surface review projection and SQL boundary"
     Assert-Condition (-not $step4Body.Contains('不得复制决策正文或设计正文')) "$surface retains a blanket no-copy rule that contradicts exact excerpts"
 
     $boundaryBody = $boundary.Groups['body'].Value
@@ -180,6 +185,7 @@ function Assert-ReviewTemplateContract([string]$text, [string]$surface) {
         '## 业务和技术主线'
         '## 核心对象与职责'
         '## 数据模型评审'
+        '### 数据模型变更前后对照'
         '### 接近实现的模型代码'
         '### 完整字段定义'
         '### 物理存储、继承与重复存储'
@@ -207,6 +213,18 @@ function Assert-ReviewTemplateContract([string]$text, [string]$surface) {
     Assert-Condition ($innerFenceOpen.Count -eq 1) "$surface must preserve one inner triple-backtick model-code opener"
     Assert-Condition ($innerFenceClose.Count -eq 1) "$surface must preserve one inner triple-backtick model-code closer"
     Assert-Condition ($innerFenceOpen[0].Index -lt $innerFenceClose[0].Index) "$surface inner model-code fence is inverted"
+
+    # The review needs the confirmed delta, while the DDL draft stays in the design owner.
+    $modelDelta = Get-UniqueMarkdownSectionMatch $inner '### 数据模型变更前后对照' $surface
+    Assert-Anchors $modelDelta.Groups['body'].Value @(
+        '| 物理表/存储 | 变更对象 | 操作 | 变更前 | 变更后 | 设计依据 |'
+        '按已确认设计提炼'
+        '已确认无模型变更'
+        '不展示 SQL 草案'
+    ) "$surface model delta contents"
+    # The template has one model-code example; any other fence can conceal a SQL draft even without a sql language tag.
+    $innerFenceCount = [regex]::Matches($inner, '(?m)^[ \t]*(?:`{3,}|~{3,})[^\r\n]*\r?$').Count
+    Assert-Condition ($innerFenceCount -eq 2) "$surface must contain only the model-code fence"
 
     Assert-Condition ($text.Contains('数据模型适用时，只生成一种字段定义表示：canonical design 含接近实现的模型代码时精确摘录代码并省略“完整字段定义”；否则使用已确认的完整字段定义表并省略代码小节。不得从字段表推导或编造模型代码。')) "$surface lost the code-or-field-table rendering contract"
     Assert-Condition ($inner.Contains('| 字段 | 类型 | 必填/空值 | 默认值 | 关联/约束 | 设计依据 |')) "$surface lost the complete-field-definition alternative"
@@ -280,6 +298,24 @@ function Assert-DesignProducerCoverageContract([string]$text, [string]$surface) 
         '#### 查询模式与索引映射'
         '| 查询模式 | 过滤/排序/关联字段 | 对应索引或访问路径 | 选择理由 | 证据 |'
     ) "$surface producer slots"
+
+    # SQL belongs beside the model change, so an index or migration-note mention cannot satisfy the check.
+    $modelChange = [regex]::Match($text, '(?ms)^### 数据模型\r?\n(?:(?!^### ).)*?^#### 数据模型变更与 SQL\r?\n(?<body>.*?)(?=^#{3,4} |\z)')
+    Assert-Condition $modelChange.Success "$surface lacks a model-change and SQL section in the detailed data model"
+    $modelChangeBody = $modelChange.Groups['body'].Value
+    Assert-Anchors $modelChangeBody @(
+        '| 物理表 | 变更对象 | 操作 | 变更前 | 变更后 | 依据 |'
+        '模型级逻辑或元数据'
+        '每项物理变更对应 SQL'
+        '目标数据库'
+        '已确认支持多个库时逐库展示。'
+        'SQL 方言待确认'
+        '无表结构变更'
+        '无模型变更'
+        '不得执行'
+    ) "$surface model delta and SQL evidence"
+    $ddl = [regex]::Match($modelChangeBody, '(?ms)^~~~sql[ \t]*\r?\n(?<sql>.*?)\r?\n^~~~[ \t]*\r?$')
+    Assert-Condition ($ddl.Success -and -not [string]::IsNullOrWhiteSpace($ddl.Groups['sql'].Value)) "$surface SQL example must be a closed, nonempty block"
 
     $mandatoryOwners = [ordered]@{
         '架构主线' = '`#架构主线`'
@@ -406,6 +442,12 @@ Assert-Anchors $designTemplate @(
     'Migration 影响'
 ) 'design template'
 Assert-DesignProducerCoverageContract $designTemplate 'design template'
+Assert-OrderedAnchors $brainstorm @(
+    '后端数据模型适用时，逐节确认须展示 `数据模型变更与 SQL`'
+    '模型级逻辑或元数据'
+    '#### Pre-write content confirmation'
+    '### 第五步：写入设计文件'
+) 'fp-brainstorm pre-write model-change preview'
 
 Assert-ReviewSkillContract $reviewSkill 'fp-design-review skill'
 Assert-ReviewTemplateContract $reviewTemplate 'review template'
@@ -470,6 +512,27 @@ $producerInferenceAllowed = Replace-Required $designTemplate '不得从字段表
 Assert-Condition (-not (Test-DesignProducerCoverageContract $producerInferenceAllowed)) 'mutation survived: the producer may infer code from a field table'
 $producerDuplicateRationale = Replace-Required $designTemplate '| 字段 | 类型 | 必填/空值 | 默认值 | 关联/约束 | 证据 |' '| 字段 | 类型 | 必填/空值 | 默认值 | 关联/约束 | 选择理由 | 证据 |' 'the definition-only complete-field schema'
 Assert-Condition (-not (Test-DesignProducerCoverageContract $producerDuplicateRationale)) 'mutation survived: complete-field and choice tables may both own rationale'
+
+$producerToMigrationNote = Replace-Required $designTemplate '#### 数据模型变更与 SQL' '#### 迁移备注' 'the detailed model-change and SQL section'
+Assert-Condition (-not (Test-DesignProducerCoverageContract $producerToMigrationNote)) 'mutation survived: the model change and SQL can be replaced by a migration note'
+$producerSqlRemoved = Replace-Required $designTemplate '~~~sql' '~~~text' 'the model DDL display block'
+Assert-Condition (-not (Test-DesignProducerCoverageContract $producerSqlRemoved)) 'mutation survived: a model change can omit the SQL code block'
+$producerUnclosedSql = $designTemplate -creplace '(?m)^~~~[ \t]*\r?\n', ''
+Assert-Condition (-not (Test-DesignProducerCoverageContract $producerUnclosedSql)) 'mutation survived: the producer SQL block can remain open'
+$producerSkipsDatabase = Replace-Required $designTemplate '已确认支持多个库时逐库展示。' '已确认支持多个库时无需逐库展示。' 'the required per-database SQL rule'
+Assert-Condition (-not (Test-DesignProducerCoverageContract $producerSkipsDatabase)) 'mutation survived: the producer may skip a confirmed target database'
+
+$reviewWithoutBefore = Replace-Required $reviewTemplate '| 物理表/存储 | 变更对象 | 操作 | 变更前 | 变更后 | 设计依据 |' '| 物理表/存储 | 变更对象 | 操作 | 变更后 | 设计依据 |' 'the review before/after table'
+Assert-Condition (-not (Test-ReviewTemplateContract $reviewWithoutBefore)) 'mutation survived: review may omit the before state'
+foreach ($languageTag in @('sql', ' sql', 'postgresql')) {
+    $draftBlock = '### 迁移与发布' + "`n`n" + ('~~~' + $languageTag) + "`n" + 'ALTER TABLE orders_order ADD COLUMN source VARCHAR(32);' + "`n" + '~~~'
+    $reviewWithDraft = Replace-Required $reviewTemplate '### 迁移与发布' $draftBlock 'the review release section'
+    Assert-Condition (-not (Test-ReviewTemplateContract $reviewWithDraft)) "mutation survived: SQL draft fence '$languageTag' in the release section"
+}
+$reviewWithoutEvidenceGate = Replace-Required $reviewSkill '无法判定是否有模型变更，或变更前或变更后证据缺失时，按下方设计不足处理' '变更前或变更后证据缺失时，仍可覆盖已有 review.md' 'the before-or-after evidence gate'
+Assert-Condition (-not (Test-ReviewSkillContract $reviewWithoutEvidenceGate)) 'mutation survived: missing change evidence may overwrite the existing review'
+$reviewAllowsSql = Replace-Required $reviewSkill '`review.md` 不展示 SQL 草案' '`review.md` 可以展开 SQL 草案' 'the review-only SQL boundary'
+Assert-Condition (-not (Test-ReviewSkillContract $reviewAllowsSql)) 'mutation survived: review can reproduce design SQL'
 
 $missingFieldAlternative = Replace-Required $reviewTemplate '### 完整字段定义' '### 字段摘要' 'the complete-field-definition alternative'
 Assert-Condition (-not (Test-ReviewTemplateContract $missingFieldAlternative)) 'mutation survived: table-only canonical designs cannot render review output'

@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` before resolving 
 
 按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` 以 canonical-first Consumer 解析。Resolve the proposal representation before reading either form: detect `proposal.md` 与 `proposal/00-index.md` 双候选，reject 双形式或 indexless-directory 为 structural conflict，再读取 small file 或按 complete manifest order 读取全部 split fragments；logical content 是那一份文件或全部 indexed fragments 的有序拼接；body links、recursive glob order 与 filename guesses 都不是输入。
 
-对每个设计端，detect `design/<end>.md` 与 `design/<end>/00-index.md` 双候选后再读任一份；reject dual、indexless、missing-fragment、unindexed-fragment、duplicate-owner、invalid-manifest 或 historical paths 为 structural conflict。Small mode 读端文件；split mode 按 manifest order 读取全部 fragments。任一设计端存在时，必须有 `design/00-index.md` 且其 `End / Canonical entrypoint / Mode` 行精确匹配实际端；不得从 body links 推断 fragments。
+对每个设计端，detect `design/<end>.md` 与 `design/<end>/00-index.md` 双候选后再读任一份；reject dual、indexless、missing-fragment、unindexed-fragment、duplicate-owner、invalid-manifest 或 historical paths 为 structural conflict。Small mode 读端文件；split mode 按 manifest order 读取全部 fragments。任一设计端存在时，必须有 `design/00-index.md` 且其 `End / Canonical entrypoint / Mode` 行精确匹配实际端；不得从 body links 推断 fragments。任务切片沿用已确认设计里的数据形状、可核验单元和调用方可见的验证。
 
 ## Historical layout blocker
 
@@ -104,6 +104,8 @@ return-to: <fp-plan + explicit plan confirmation>
 图解不得改写计划、更新 task checkbox、解决 planning blocker、确认计划或选择/启动执行入口。返回后计划仍未确认，重新呈现同一个 explicit plan confirmation 并等待用户显式答复。
 
 输出计划摘要后，明确询问用户是否确认计划。
+
+若前端计划的 Frontend Scope 为 new-module，按其 frontend-reuse-contract.md 确认规则，在本次用户可见交付开头直接展示目录树与逐文件职责，并把具体结构纳入同一次 Plan 确认；不能只给子计划链接，也不延迟到 Execute。非新模块不增加这一首次确认。
 
 写出每端所选的 canonical small file 或 split directory 只表示计划草案已生成，不等于用户确认。没有用户明确确认前，不得进入 `fp-execute`、`fp-execute-sdd`，也不得修改业务代码。
 

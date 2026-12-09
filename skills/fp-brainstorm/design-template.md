@@ -78,13 +78,15 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 
 （按触发、处理、状态变化、结果和失败收束说明端内主线，并链接跨端 owner；不得只列文件。）
 
-（先说明满足当前验收的最简单可行方案及复用的代码、框架能力；新增抽象、层、组件、依赖、缓存、异步或配置的必要性由相应决策 owner 持有，此处只链接。简化不得削减当前验收、安全、权限隔离或数据一致性。）
+（先说明满足当前验收的最简单可行方案及复用的代码、框架能力；新增抽象、层、组件、依赖、缓存、异步或配置的必要性由相应决策 owner 持有，此处只链接。简化不得削减当前验收、安全、权限隔离或数据一致性。按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/ub-mode.md` Design 分支：先写数据形状和最小可工作方案，再写从一开始就会采用的结构，并拆成可核验单元。）
 
 ### 核心对象与职责
 
 | 对象/模块 | 职责 | 不负责 | 协作对象 | 证据 |
 | --- | --- | --- | --- | --- |
 | <对象> | <单一职责> | <明确边界> | <依赖或调用方> | <`path:line` / confirmed decision> |
+
+（对象结构使非法状态无法表示。入口校验，边界内信任。需要幂等或单一写入者时在这里说明。）
 
 ### 后端模块设计
 
@@ -93,6 +95,26 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 ### 数据模型
 
 数据模型适用时，字段定义只使用一种 canonical carrier：优先给出接近实现的模型代码；若当前技术栈或设计形态不适合代码，则给出完整字段定义表。另一种表示明确省略，不重复字段事实。
+
+#### 数据模型变更与 SQL
+
+仅在后端的数据模型范围适用时填写。表中列出本次变更，不重复完整模型定义。已有状态取自当前模型、迁移与物理映射，目标状态取自已确认设计。模型级逻辑或元数据变化也要列出前后状态。
+
+| 物理表 | 变更对象 | 操作 | 变更前 | 变更后 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| <实际表名或存储位置> | <表、字段、索引、约束、模型逻辑或元数据> | <新增/修改/删除> | <现状；新增时写不存在> | <目标；删除时写移除> | <`path:line` 或决策编号> |
+
+关系型表结构变化时，每项物理变更对应 SQL 草案。用 `sql` 代码块直接展示对应语句，注明目标数据库、方言和影响语法的版本或兼容模式。已确认支持多个库时逐库展示。
+
+目标数据库及方言：<依据当前项目确认的数据库、版本或兼容模式>
+
+~~~sql
+-- <填写与上表物理变更对应的设计 SQL>
+~~~
+
+SQL 只供评审，不得执行，也不得标为实库已验证。
+
+确认预览标明尚缺的变更证据。影响语句的数据库信息缺失时，标明“SQL 方言待确认”。补齐适用的依据和语句后才确认并写入正文。逻辑、数据或元数据变化未改变物理表时，写明“无表结构变更”及依据，省略 SQL 块。已确认无模型变更时，说明依据并省略变更表。非关系型存储说明 SQL 不适用的原因。
 
 #### 接近实现的模型代码
 
@@ -138,7 +160,7 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 
 #### Migration 影响
 
-（说明 schema 变化、数据迁移、回滚影响，以及纯元数据变化是否产生没有实际数据库收益的 migration。）
+（引用“数据模型变更与 SQL”，说明迁移执行顺序、数据迁移和回滚影响，以及纯元数据变化是否需要生成没有实际数据库收益的 migration。）
 
 #### 技术栈专项结论
 
@@ -159,6 +181,15 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 
 #### 组件
 （复用/新建组件与布局层级。）
+
+#### Frontend Reuse Decisions（仅适用范围）
+（按已加载的 frontend-reuse-contract.md 在此保留能力、参考实现/调用、复用决定、缺口和验证方式的唯一详细表；计划只引用。新模块目录与文件职责的确认留到 Plan 阶段，不新增独立审批文件。）
+
+#### Figma Source Scope（仅完整大稿/多验收单元）
+（按 fp-figma 的 Figma Source Intake 记录范围、页面/弹窗/状态节点清单、Visual Checks/Case 映射和标注归属；仍与 Visual Source、组件映射及 Visual Checks 位于同一详细 owner，不另建 ui-docs。）
+
+#### Business Workflows（仅 business-flow）
+（按 ui-e2e-contract.md 的 Business Workflow Closure 在此持有唯一流程定义：Workflow ID、来源/终态、真实角色与独立会话，以及 setup/action/verify/cleanup 的有序阶段、资源交接和预期结果。不同终态分别覆盖；Task ID + Case ID 在 Plan 阶段绑定，计划和后端设计只引用此 owner，不复制流程表。）
 
 #### API 模块
 （现有客户端封装位置和契约。）
@@ -183,7 +214,7 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 | --- | --- | --- | --- | --- |
 | <验证> | <可执行命令/人工步骤> | <可观察结果> | <章节/决策> | <本节或引用> |
 
-（覆盖当前验收和已确认简化边界，并安排实现时的注释自审；注释与实现同步完成，不拆成事后补注释任务。）
+（覆盖当前验收和已确认简化边界，并安排实现时的注释自审；注释与实现同步完成，不拆成事后补注释任务。验证描述调用方可见的结果，并写明实现前应当失败的测试。）
 ```
 
 For every actual end, place the Decision Ledger and Pre-write Confirmation Evidence in exactly one unique detailed owner: the small end file or one manifest-listed detail fragment. All design end owners use one globally unique D-NNN sequence. Cross-end decisions have one owner only; the split index records ownership only and does not duplicate decision body content. Each owner's `Covered IDs` lists exactly that owner's persisted IDs. Persisted ledger rows need a unique ID, source, blocking value, terminal status, and confirmation evidence; `needs-user-confirmation` must not persist in final design output.
