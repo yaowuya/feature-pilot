@@ -1,8 +1,8 @@
 # AutoOps 信创适配模式
 
-仅在项目可由代码或用户信息确认是 AutoOps、蓝鲸 SaaS，或明确采用本参考中的 `cw_cornerstone` 约定时读取本文。固定依赖版本、配置路径、`BKAPP_*` 变量和 YAML 规则都是项目模式，不得无条件应用到普通 Django 项目；若目标项目已有不同约定，优先沿用项目事实并在方案中说明差异。
+项目已采用或用户明确选择 `cw-cornerstone` 时，可读取“已知依赖”中该组件的版本规则。配置路径、`BKAPP_*` 变量、补丁注册和 YAML 规则只适用于经证据确认采用相应约定的项目。若项目已有不同约定，优先沿用项目事实并在方案中说明差异。
 
-本参考用于 AutoOps 或类似蓝鲸 Django 项目。重点是复用项目已有的 `cw_cornerstone` 迁移补丁机制，不要直接大规模改原始 migration。做全新或增量适配审计时先读 `adaptation-scope.md`，再用本文确认 AutoOps 的具体落点。
+本参考用于 AutoOps 或类似蓝鲸 Django 项目。只对项目实际采用或用户明确选择的组件应用对应约定。使用 `cw_cornerstone` 时复用项目已有迁移补丁机制，保护原始 migration。做全新或增量适配审计时先读 `adaptation-scope.md`，再用本文确认 AutoOps 的具体落点。
 
 ## 已知依赖
 
@@ -108,7 +108,7 @@ approval_mgmt, django_celery_beat, source_apply, system_mgmt
 
 新增补丁前先检查同 app 下是否已有相邻 migration，可直接复用其字段风格、`BigAutoField`/`AutoField` 选择、导入顺序和格式。
 
-达梦 migration 的超长字段按字段是否已经存在分两类处理：
+采用 `cw_cornerstone` 达梦迁移补丁时，按字段是否已经存在处理超长字段：
 
 - 新增字段：`CreateModel` 或 `AddField` 创建数据库中尚不存在的列时，若原计划为 `CharField(max_length >= 2000)`，直接定义为 `TextField`。
 - 存量字段：数据库中已经存在的字段从 `CharField` 变更为 `TextField` 时，不得使用 `migrations.AlterField` 直接改变类型，必须沿用项目的 `CloneField` operation。

@@ -10,37 +10,37 @@
 
 - **1.1 项目根目录和技术栈**：定位 Python、Django、settings 和环境配置加载入口，识别通用 Django、蓝鲸 SaaS、AutoOps 或其他实际类型。
 - **1.2 Git 工作区**：记录与待扫描文件相关的未提交变更，后续不得覆盖用户已有修改。
-- **1.3 适配类型**：根据数据库分支、补丁注册、补丁目录、backend/驱动和用户意图，判定全新或增量适配。
+- **1.3 适配类型**：对范围内每个库分别核对配置、backend/驱动、迁移机制、已执行记录和用户意图，判定全新或增量适配。
 - **1.4 数据库范围**：根据用户目标、错误日志和现有缺口，判定 `dameng`、`oceanbase` 或 `all`。
 - **1.5 验证条件**：确认达梦和 OceanBase 连接、凭据、测试环境及已有验证结果是否可用。
 
 | 检查项 | 全新适配证据 | 增量适配证据 |
 | --- | --- | --- |
-| 数据库分支 | 所选目标数据库分支整体缺失 | 已存在达梦或 OceanBase 分支 |
-| 补丁注册 | 没有迁移补丁机制 | 已注册 `cw_cornerstone.migrate_patch` 或等价机制 |
-| 补丁目录 | 所选数据库补丁目录不存在 | 已有任一目标数据库补丁 |
-| backend/驱动 | 所选数据库依赖整体缺失 | 已安装或声明目标 backend/驱动 |
-| 用户意图 | 首次接入、新 SaaS、从未适配 | 补充、修复、升级、完善或审查 |
-| migration 日志 | 尚未进行目标库迁移 | 已有适配后的目标库 migration 报错 |
+| 数据库分支 | 该库分支缺失 | 已有该库分支 |
+| 补丁注册 | 项目采用替换补丁，但该库尚未接入 | 已确认该库的补丁注册和实际加载路径 |
+| 补丁目录 | 项目使用补丁，但该库所需目录缺失 | 已有该库补丁 |
+| backend/驱动 | 该库依赖整体缺失 | 已安装或声明该库的 backend/驱动 |
+| 用户意图 | 该库首次接入、新 SaaS、从未适配 | 补充、修复、升级、完善或审查该库已有能力 |
+| migration 日志 | 尚未进行该库迁移 | 有该库已适配后的 migration 报错 |
 
-已有目标数据库能力或修复语义是增量强证据。证据冲突时按增量处理；仍无法判断时标记 `[无法判断]`，只询问一个决定分支的关键问题。
+按库综合判断。同一库证据冲突时按增量保护历史，仍无法判断时标记 `[无法判断]`，只询问一个决定分支的关键问题。
 
 ## 2. Python 及系统依赖
 
 - **2.1 Python 与 Django 版本**：从运行配置和锁定文件取证，检查目标 backend 的版本兼容范围。
-- **2.2 `cw-cornerstone`**：默认版本为 `cw-cornerstone==0.7.2`。检查项目声明版本、安装来源及现有约束，但不主动访问 pip 源或其他仓库查询新版本。方案中将版本选择列为确认项，提示用户确认使用默认 `0.7.2`，或明确指定其他版本；不得把 `0.7.2` 描述为最新版。
-- **2.3 达梦依赖**：范围含达梦时，分别检查 `django-dmPython`、`dmPython` 和驱动所需系统库。
+- **2.2 `cw-cornerstone`**：项目已采用或用户明确选择该组件时，记录实际版本、来源和约束，按 `autoops-patterns.md` 确认版本。未采用且未选择时标记 `[不适用，跳过]`，继续检查项目实际使用的依赖。
+- **2.3 达梦依赖**：范围含达梦时，检查所选 backend、Python 驱动及系统库；使用 `django-dmPython`、`dmPython` 时分别核对。
 - **2.4 OceanBase 依赖**：范围含 OceanBase 时，检查项目选用的 OceanBase backend、MySQL 协议驱动及版本约束。
 - **2.5 构建依赖**：检查 requirements、`pyproject.toml`、锁文件、镜像安装步骤和多架构系统包是否一致。
 
-项目已有固定版本时记录当前版本及与默认 `0.7.2` 的差异，不主动降级、升级或改变依赖主版本。版本确认项不触发联网查询，也不因未查询最新版标记 `[无法判断]`；用户确认使用 `0.7.2` 或指定其他版本后，再把对应的兼容性、变更风险和验证方式纳入实施。用户确认前不得修改依赖。缺少运行或目标环境证据时标记 `[待验证]`。
+保留已有锁定版本。调整依赖须在方案中说明兼容性、风险和验证方式，等待确认。审计不主动访问包源查询最新版。缺少运行或目标环境证据时标记 `[待验证]`。
 
 ## 3. 数据库驱动与后端适配
 
 - **3.1 达梦驱动可用性**：范围含达梦时，检查驱动是否可导入、backend 是否存在并与 Django 版本匹配。
-- **3.2 达梦 backend 注册**：检查实际执行路径是否使用 `cw_cornerstone.db.dameng.backend` 或项目已验证的等价实现。
+- **3.2 达梦 backend 注册**：从生效配置追到实际 backend；采用 `cw_cornerstone` 后端约定时核对 `cw_cornerstone.db.dameng.backend`。
 - **3.3 OceanBase 驱动可用性**：范围含 OceanBase 时，检查协议驱动、backend 模块和版本兼容性。
-- **3.4 OceanBase backend 注册**：检查实际执行路径是否使用 `cw_cornerstone.db.oceanbase.backend` 或项目已验证的等价实现。
+- **3.4 OceanBase backend 注册**：从生效配置追到实际 backend；采用 `cw_cornerstone` 后端约定时核对 `cw_cornerstone.db.oceanbase.backend`。
 - **3.5 backend 行为覆盖**：检查 introspection、schema editor、operations、features 和 compiler 等项目依赖能力是否由 backend 提供。
 
 适配范围为 `all` 时，达梦与 OceanBase 分开输出；一方通过不得将另一方标记为已适配。
@@ -64,12 +64,12 @@
 - **5.4 覆盖规则**：检查补丁文件名、app label、数据库类型和原 migration 的映射规则。
 - **5.5 历史保护**：确认不会直接修改已执行原 migration；优先使用项目认可的补丁或后续 migration。
 
-仅存在补丁目录不能证明补丁机制生效，应继续检查注册和实际加载路径。
+采用替换补丁时，必须验证注册和实际加载路径。使用 Django 原生后续 migration 且无需替换补丁时，5.1 至 5.4 逐项说明不适用，仍核对 5.5 和第 6 组的迁移历史与兼容性。
 
 ## 6. 现有 Migration 文件
 
 - **6.1 原 migration 清单**：扫描项目和相关第三方 app 的 migration，记录 `dependencies`、operations 和执行历史。
-- **6.2 达梦字段与标识符**：检查超长 `CharField`、`AutoField`/`BigAutoField`、`desc`/`key` 等关键字和带反引号 SQL。对于数据库中尚不存在的字段，若 `CreateModel` 或 `AddField` 原计划使用 `CharField(max_length >= 2000)`，则直接新增为 `TextField`。对于数据库中已经存在的字段，从 `CharField` 转为 `TextField` 时禁止直接使用 `AlterField`，必须在达梦替换 migration 中使用 `cw_cornerstone.django.migrations.operations.fields.CloneField`。
+- **6.2 达梦字段与标识符**：检查超长 `CharField`、`AutoField`/`BigAutoField`、`desc`/`key` 等关键字和带反引号 SQL。区分首次创建的列和已存在的列，按 `compatibility-checklist.md` 的“达梦重点”选择 `TextField` 或保留数据的迁移操作。
 - **6.3 达梦数据迁移**：检查 `RunPython` 中的 `bulk_create`、`bulk_update`、长文本和 `select_related().order_by()` 风险。
 - **6.4 OceanBase DDL 顺序**：检查 `AddField(ForeignKey)`、`AlterField`、外键、唯一约束和索引的 operation 顺序。
 - **6.5 OceanBase 字符集与索引**：检查 `utf8mb4`、中文或 emoji、长文本和索引长度风险。
@@ -121,7 +121,7 @@
 - **10.6 回归测试**：定位数据库相关单元、集成和核心业务读写测试。
 - **10.7 不可执行项**：列出缺失凭据、网络、服务、数据或环境导致无法运行的验证。
 
-静态检查、代码审查或 migration plan 不能代替目标数据库实连。适配范围为 `all` 时，10.4 和 10.5 分别输出结果。
+静态检查、代码审查或 migration plan 不能代替目标数据库实连。适配范围为 `all` 时，10.4 和 10.5 分别按该库的适配类型验证和报告。
 
 ## 范围与路由保护
 
@@ -130,5 +130,5 @@
 - `all` 分别检查达梦和 OceanBase；一方通过不能代表另一方通过。
 - 保留 MySQL fallback，除非用户明确要求移除。
 - 没有证据表明所选范围需要时，不新增数据库专属依赖、配置或补丁。
-- 仅在代码或用户信息证明项目属于 AutoOps、蓝鲸 SaaS 或同类 `cw_cornerstone` 约定时，应用 `autoops-patterns.md`；普通 Django 项目不得套用固定版本、路径或平台变量。
+- AutoOps、蓝鲸 SaaS 或同类 `cw_cornerstone` 规则以项目实际采用的对应模式为准。`cw-cornerstone` 版本按 2.2 独立确认，版本选择不会启用平台变量或补丁路径。
 - 不得自动扩展到人大金仓、瀚高、GaussDB 等未支持数据库。

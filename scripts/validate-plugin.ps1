@@ -497,6 +497,11 @@ foreach ($cursorSuite in @('test-cursor-plugin.ps1', 'test-cursor-install.ps1'))
     Assert-Condition ($LASTEXITCODE -eq 0) "Cursor validator failed: $cursorSuite"
 }
 
+$dbAdapterValidator = Join-Path $root 'scripts\test-db-adapter-contract.ps1'
+Assert-Condition (Test-Path $dbAdapterValidator) 'focused fp-db-adapter contract validator is missing'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $dbAdapterValidator
+Assert-Condition ($LASTEXITCODE -eq 0) 'focused fp-db-adapter contract validator failed'
+
 $agentsRouterValidator = Join-Path $root 'scripts\test-agents-router-contract.ps1'
 Assert-Condition (Test-Path $agentsRouterValidator) 'focused AGENTS router validator is missing'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $agentsRouterValidator

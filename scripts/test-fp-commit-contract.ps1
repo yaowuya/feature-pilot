@@ -95,6 +95,18 @@ function Assert-CommitSafetyPolicy([string]$text) {
     $push = Get-Section $text '## 3. 精确暂存、commit 和 push' '## 4. PR/MR 与合并'
     Assert-Anchors $push @('推送前', '按入口已确认的推送授权执行，不再提问', 'refs/heads/<source>:refs/heads/<source>') 'push authorization and refspec'
     Assert-Condition (-not $push.Contains('单独确认后再推送')) 'push still asks for duplicate approval'
+    # 命令列表必须先核对最终暂存内容，再审计，最后才能创建 commit。
+    $commitSteps = Get-Section $push '## 3. 精确暂存、commit 和 push' '### 提交前数据库检查'
+    Assert-Condition ($commitSteps -match '(?s)核对最终 `git diff --cached --stat`.*执行下文“提交前数据库检查”.*在已获提交授权的本轮范围内提交') 'database audit must run on the final index before commit'
+    $dbAudit = Get-Section $text '### 提交前数据库检查' '## 4. PR/MR 与合并'
+    Assert-Anchors $dbAudit @(
+        '从 Git 仓库根运行', 'git diff --cached --raw -z --no-abbrev --no-renames --ita-invisible-in-index --no-relative --',
+        'Django 模型', '新增 migration', '`MIGRATION_MODULES`', '数据库专属补丁', '从索引读取', '以该快照的配置和源码为准',
+        '`core.hooksPath`', '`pre-commit`', '`prepare-commit-msg`', '`commit-msg`',
+        '无法排除 hook 改写数据库审计依据时，在创建 commit 前停止',
+        '${CLAUDE_PLUGIN_ROOT}/skills/fp-db-adapter/SKILL.md', '`caller: fp-commit`', '`mode: commit-audit`', '`database-scope: all`',
+        '普通模式和 `auto` 均在适配缺口解决前停止提交', '缺少必要验证沿用第 2 节门禁', '重新判断触发并复审受影响范围'
+    ) 'staged database audit and authorized continuation'
     $merge = Get-Section $text '## 4. PR/MR 与合并' '## 完成报告'
     Assert-Anchors $merge @('按入口选定的执行终点、仓库和**目标分支**创建或复用 PR/MR，不再询问是否创建或目标', '创建 PR/MR 后停止', '该目标与远端默认分支不同不是冲突，不得改推默认分支', '再次取得**确认合并**授权') 'PR and merge authorization'
     Assert-Condition (-not $merge.Contains('普通模式推送后询问')) 'PR selection still happens after pushing'
@@ -152,6 +164,10 @@ $livePolicies = @(
     @{ Original = '目的地、源分支、目标分支或变更范围变化时停止，仅重新确认变化项'; Inverted = '目的地变化也沿用原授权继续推送' },
     @{ Original = '入口合并意向不等于最终合并授权'; Inverted = '入口合并意向直接授权最终合并' },
     @{ Original = '按入口已确认的推送授权执行，不再提问'; Inverted = '单独确认后再推送' },
+    @{ Original = '执行下文“提交前数据库检查”'; Inverted = '创建 commit 后再执行数据库检查' },
+    @{ Original = '普通模式和 `auto` 均在适配缺口解决前停止提交'; Inverted = 'auto 遇到适配缺口也继续提交' },
+    @{ Original = '缺少必要验证沿用第 2 节门禁'; Inverted = '数据库验证缺失时允许 auto 提交' },
+    @{ Original = '重新判断触发并复审受影响范围'; Inverted = '暂存内容变化时仍沿用原审计结论' },
     @{ Original = '按入口选定的执行终点、仓库和**目标分支**创建或复用 PR/MR，不再询问是否创建或目标'; Inverted = '普通模式推送后询问是否创建 PR/MR、目标分支和仓库' },
     @{ Original = '再次取得**确认合并**授权'; Inverted = '无需最终确认即可合并' }
 )
@@ -203,6 +219,8 @@ foreach ($control in @(
 }
 Assert-Anchors $guide @('入口一次性选择', '执行终点', '推送目的地', '目标分支', '合并意向', '不重复询问', '最终合并授权') 'guide upfront choices'
 Assert-Anchors $reference @('入口一次性选择', '最终合并') 'reference upfront choices'
+Assert-Anchors $guide @('## 提交前数据库检查', 'Django 模型变更或新增 migration', 'fp-db-adapter', '达梦和 OceanBase') 'guide database audit'
+Assert-Anchors $reference @('Django 模型变更或新增 migration', '`fp-commit` 调用 `fp-db-adapter`', '达梦和 OceanBase') 'reference database audit'
 Assert-Condition (-not $guide.Contains('提交后，技能展示')) 'guide still describes late push selection'
 Assert-Condition ($guide.Contains('用户本轮选定的合并目标')) 'guide does not use the user-selected merge target'
 Assert-Condition (-not $guide.Contains('实际推送目的地的默认分支')) 'guide still locks auto to the default branch'
