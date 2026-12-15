@@ -129,6 +129,12 @@ $callerContracts = @(
 )
 foreach ($contract in $callerContracts) {
     $text = Read-Utf8 (Join-Path $root $contract.Path)
+    if ($contract.Name -eq 'fp-start') {
+        Assert-Condition ($text.Contains('explicit-only JIT') -and $text.Contains('`${CLAUDE_PLUGIN_ROOT}/skills/fp-start/eli5.md`')) 'fp-start lost explicit-only explanation route'
+        Assert-Condition ($text -match '分流.+阶段产物.+检查点.+讲简单点') 'fp-start lost routing, artifact or checkpoint explanation triggers'
+        Assert-Condition (-not $text.Contains('<!-- fp-eli5-handoff')) 'fp-start preloads the explanation request'
+        $text = Read-Utf8 (Join-Path $root 'skills\fp-start\eli5.md')
+    }
     Assert-Condition ($text.Contains($sharedHandoffAnchor)) "$($contract.Name) is missing the shared handoff anchor"
     Assert-Condition ($text.Contains('fp:fp-eli5')) "$($contract.Name) is missing the fp-eli5 invocation"
     Assert-Condition ($text.Contains('explicit-only JIT')) "$($contract.Name) is missing the explicit-only trigger"
@@ -156,6 +162,7 @@ $disallowedPaths = @(
     'skills\fp-propose\SKILL.md', 'skills\fp-prd\SKILL.md', 'skills\fp-final-review\SKILL.md',
     'skills\fp-module-review\SKILL.md', 'skills\fp-coverage\SKILL.md',
     'skills\fp-design-review\SKILL.md', 'skills\fp-db-adapter\SKILL.md',
+    'skills\fp-merge\SKILL.md',
     'skills\fp-prototype-init\SKILL.md'
 )
 $allSkillPaths = @(Get-ChildItem (Join-Path $root 'skills') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object { 'skills\' + $_.Name + '\SKILL.md' })

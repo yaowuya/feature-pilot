@@ -486,7 +486,10 @@ Assert-Condition (-not (Test-PreWriteConfirmationEvidence $designCoveredIdMutati
 $designExtraCoveredIdMutation = Replace-Required $designEvidenceFixture 'Covered IDs: `D-001`' 'Covered IDs: `D-001`, `D-999`' 'design extra covered ID'
 Assert-Condition (-not (Test-PreWriteConfirmationEvidence $designExtraCoveredIdMutation @('D-001'))) 'mutation survived: design may report an unowned covered ID'
 
-Assert-Anchors $startSkill @(
+Assert-Anchors $startSkill @('Resume boundary', '`${CLAUDE_PLUGIN_ROOT}/skills/fp-start/resume.md`') 'fp-start resume route'
+Assert-Condition (-not $startSkill.Contains('design-prewrite-proven-in-session')) 'fp-start eagerly loads detailed recovery states'
+$resume = Read-Utf8 (Join-Path $root 'skills\fp-start\resume.md')
+Assert-Anchors $resume @(
     'Decision Ledger',
     'pre-write confirmation evidence',
     'missing or unresolved',
@@ -499,10 +502,21 @@ Assert-Anchors $startSkill @(
     'placeholder',
     'ID: user answer'
 ) 'fp-start resume gate'
-Assert-OrderedAnchors $startSkill @(
+Assert-OrderedAnchors $resume @(
+    '最新 PRD',
+    '受影响的 `P-NNN`',
     'proposal post-write artifact confirmation',
     'design-prewrite-proven-in-session',
-    'design-not-started'
+    'design-not-started',
+    '设计写后确认',
+    '逐端核对',
+    '缺失端',
+    '`fp-plan`',
+    'tasks/00-overview.md',
+    '计划确认后',
+    '.fp-execute/progress.md',
+    'Execution strategy: SDD',
+    'SDD continuation mode:'
 ) 'fp-start resume state routing'
 
 Assert-Anchors $brainstormSkill @(

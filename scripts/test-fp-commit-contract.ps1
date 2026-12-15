@@ -80,6 +80,9 @@ function Assert-CommitSafetyPolicy([string]$text) {
     Assert-Anchors $standards @('此时停止并要求运行 `/fp-init` 创建/更新相关 settings', '`fp-init` 的逐文件批准不能由 `auto` 代替') 'standards stop invariant'
     $localPreflight = Get-Section $text '### 普通模式本地提交' '### 自动模式远端预检'
     Assert-Anchors $localPreflight @('本地 review、修复、验证和 commit 不需要远端配置或 PR/MR 鉴权', '选定推送阶段', '选定 PR/MR 阶段') 'local-only preflight'
+    $mergeIntake = Get-Section $text '### 合并提交交接' '### 自动模式远端预检'
+    Assert-Anchors $mergeIntake @('`caller: fp-merge`', '仅本地', '不启用 `auto`', 'HEAD=T', 'MERGE_HEAD=S', 'git ls-files -u', '同树', '双亲', 'git write-tree', '范围扩大', '生成产物') 'merge-only intake'
+    Assert-Anchors $mergeIntake @('git hook run pre-merge-commit', '失败即停', '重新核对索引') 'merge hook before snapshot approval'
     $autoPreflight = Get-Section $text '### 自动模式远端预检' '## 2. 双轨 review'
     Assert-Anchors $autoPreflight @(
         'branch.<branch>.pushRemote', 'remote.pushDefault', 'branch.<branch>.remote', 'git remote get-url --push --all',
@@ -164,6 +167,9 @@ $livePolicies = @(
     @{ Original = '目的地、源分支、目标分支或变更范围变化时停止，仅重新确认变化项'; Inverted = '目的地变化也沿用原授权继续推送' },
     @{ Original = '入口合并意向不等于最终合并授权'; Inverted = '入口合并意向直接授权最终合并' },
     @{ Original = '按入口已确认的推送授权执行，不再提问'; Inverted = '单独确认后再推送' },
+    @{ Original = '不启用 `auto`'; Inverted = '使用远端自动模式' },
+    @{ Original = 'git hook run pre-merge-commit'; Inverted = '忽略合并钩子' },
+    @{ Original = 'MERGE_HEAD=S'; Inverted = '忽略合并来源' },
     @{ Original = '执行下文“提交前数据库检查”'; Inverted = '创建 commit 后再执行数据库检查' },
     @{ Original = '普通模式和 `auto` 均在适配缺口解决前停止提交'; Inverted = 'auto 遇到适配缺口也继续提交' },
     @{ Original = '缺少必要验证沿用第 2 节门禁'; Inverted = '数据库验证缺失时允许 auto 提交' },

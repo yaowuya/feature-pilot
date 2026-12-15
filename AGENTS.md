@@ -18,6 +18,7 @@ Codex and Cursor do not run Claude Code slash commands directly. Treat `/fp-*` n
 | Explicit PRD authoring or revision | `skills/fp-prd/SKILL.md` |
 | Small local change or bug fix without the full document chain | `skills/fp-quick/SKILL.md` |
 | 提交代码, review and commit current changes, or explicitly request auto push and PR/MR | `skills/fp-commit/SKILL.md` |
+| Preview, perform or resume a local Git branch merge, including a multi-branch sync | `skills/fp-merge/SKILL.md` |
 | Implement or refine UI from a Figma node URL | `skills/fp-figma/SKILL.md` |
 | Proposal only | `skills/fp-propose/SKILL.md` |
 | Technical design | `skills/fp-brainstorm/SKILL.md` |

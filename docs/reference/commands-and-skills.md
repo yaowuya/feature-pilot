@@ -16,6 +16,7 @@ FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Clau
 | 从 PRD 或需求启动完整开发 | `fp-start` | 提案、设计、计划、执行、终审与归档主线 |
 | 快速完成一个小而明确的修改 | `fp-quick` | 跳过完整文档链，但保留探索、确认与验证 |
 | 提交代码，或审查后提交当前代码 | `fp-commit` | 检查规范、修复问题并提交；显式 auto 按用户选定的合并目标推送并创建未合并的 PR/MR |
+| 将版本分支合入另一分支，再同步到个人分支 | `fp-merge` | 按指定方向预演或执行本地合并，逐段核验结果 |
 | 根据 Figma 改造 UI | `fp-figma` | 设计映射、实现、视觉与能力证据 |
 | 从已确认设计准备开发评审 | `fp-design-review` | 独立可读的完整 review.md 评审文档 |
 | 审计或实施达梦、OceanBase 适配 | `fp-db-adapter` skill | 两阶段数据库适配方案、确认、实施与验证 |
@@ -38,6 +39,7 @@ FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Clau
 | `/fp-start <slug 或需求>` | `fp-start` | 执行从提案到归档的完整主线，或恢复中段产物 |
 | `/fp-quick <需求>` | `fp-quick` | 单一模块内的小功能、局部 bugfix、文案或状态微调 |
 | `/fp-commit [auto]` | `fp-commit` | 审查修复后提交；显式 auto 推送并向用户选定的合并目标创建 PR/MR，不自动合并 |
+| `/fp-merge <合并说明>` | `fp-merge` | 预演、执行或恢复本地分支合并。例如「只预演 release/old → release/next」或「把 release/old 合到 release/next，再合到 dev/topic」。默认不推送 |
 | `/fp-figma <Figma node URL>` | `fp-figma` | 从可信 Figma 节点实现或完善当前项目 UI |
 | `/fp-design-review <slug>` | `fp-design-review` | 从已确认设计生成或刷新开发设计评审入口 |
 | `/fp-coverage <目标>` | `fp-coverage` | 提升 line、branch、function、statement 或组合覆盖率 |
@@ -86,6 +88,17 @@ Cursor 的路径适配 rule 帮助把共享资源定位到实际插件根目录�
 任务数量、改动规模、模块跨度或风险本身不会自动切换到 SDD。SDD 模式提供 serial implementer、fresh review、证据包、有界修复和中断恢复，但仍执行同一份已确认计划。
 
 ## 专项流程
+
+### 本地分支合并
+
+`/fp-merge release/old → release/next → dev/topic` 逐段合入。第二段使用第一段核实后的本地提交，即使远端分支还没更新。每段先确认目标，能快进时优先快进，已包含就跳过。遇到分叉才预演合并树。
+
+- **只预演**不会写原仓库。需要刷新远端或模拟多段时，在获准的独立副本操作。没有条件完整预演时会说明哪些结果尚未验证。仅允许快进时，遇到分叉就停止后续推演。
+- **执行快进**前会核对必要验证和受保护的本地文件。如果还要先把目标分支更新到上游，请明确说明。
+- **先不要提交**会保留待检查的合并现场。即使可以快进，也不直接移动目标分支。已经合入的内容不会重复合并。
+- **继续上次合并**先核对分支、父提交及你新增的改动，按实际进度继续解冲突、验证或交接。选择只解冲突时不会提交。
+
+本地合并不授权推送或平台合并。提交前检查见 [fp-commit 用户指南](../user_guide/fp-commit.md)。
 
 ### 提交与 PR/MR
 

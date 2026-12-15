@@ -29,7 +29,7 @@ If `<project-root>/.codegraph/` exists, read `${CLAUDE_PLUGIN_ROOT}/skills/_shar
 
 ### 1. 用 fp-explore quick 探索项目背景
 
-使用当前运行时原生技能机制加载一次 `fp:fp-explore`，然后向其 `quick` profile 提供下方结构化块。加载顺序如下：如果运行时提供可调用的 `Skill` tool，按共享 workspace 契约的名称映射调用 `fp:fp-explore`（Cursor 使用 `fp-explore`）；否则，使用运行时的 `available skills` 元数据提供的对应 `SKILL.md` 入口，或 Cursor 已确认插件根下的 `skills/fp-explore/SKILL.md`，读取已安装的 FeaturePilot 分发目录中的完整技能说明并严格执行。只有两种机制都无法解析或读取 `fp:fp-explore` 时，才报告插件可用性或安装失败，并停止 quick 流程。不得搜索消费者项目来寻找回退，也不得直接读取消费者项目中的 `skills/fp-explore/SKILL.md`；不要为了探索而加载完整的 `fp-propose` skill；无产物和实现前确认门禁保持不变。
+按 workspace 的 `fp-explore loader` 调用一次 `fp:fp-explore`，使用以下 `quick` 请求，不加载 `fp-propose`。分流时只传当前范围内的源码、测试证据和缺口，排除变更产物及历史。复用可核实且未变化的事实，只补查缺口。直接调用时省略可选证据。分流选择不等于实施批准。
 
 <!-- fp-explore-invoke
 profile: quick
@@ -38,6 +38,7 @@ caller: fp-quick
 active-slug:
 caller-owned-context:
   - current user request and already confirmed constraints
+  - <optional start-reusable-context scoped to this request>
 scope-include:
   - user-named files, symbols, routes, APIs, models, components, and tests
 scope-exclude:
@@ -77,12 +78,11 @@ Use `quick-candidate-files`, `quick-reusable-patterns`, and `quick-verification`
 
 仅当快速任务包含新前端模块、前端重构或新增前端源码文件时，读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/frontend-reuse-contract.md`，把复用结论放在本次内联计划；新模块在此 Plan 阶段展示目录树与文件职责并一次确认，后续引用已有批准。普通修复/样式调整仅在用户明确要求时应用，不因此生成 FeaturePilot 文档链。
 
-向用户输出简短实现计划并等待明确确认。计划必须包含：
-- **背景判断**：从项目检索得出的关键事实。
-- **改动范围**：预计修改/新增的文件。
-- **实现步骤**：按可验证顺序列出。
-- **验证方式**：测试、lint、构建、手工检查或浏览器验证。
-- **风险与回退**：只列真实风险。
+向用户输出简短实现计划并等待明确确认。按实际影响自动调整篇幅，不追加模式选择。
+
+- **文案、样式或简单配置**只涉及现有文件、行为和接口边界不变时，默认两行。第一行写依据、文件与具体改法，第二行写验证方式、实际风险及回退（如有），询问是否按计划实施。
+- **局部 bugfix** 补充复现条件、已证实的原因或待验证假设，以及防止复发的测试。
+- **小型功能或涉及新文件** 展开背景、文件范围、可验证步骤、验证方式和真实风险与回退。需要目录确认时保留上面的复用结论与目录树。
 
 按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engineering-quality.md` 选择满足当前需求的最简单方案；在内联计划中交代新增复杂度的依据和有意延后的边界，不为 quick 新建设计或技术债文件。
 
@@ -109,13 +109,12 @@ codegraph sync <project-root> --quiet
 
 ### 5. 验证并汇报
 
-实现后运行与改动范围匹配的验证命令。最终汇报：
-- 完成了什么
-- 改了哪些关键文件
-- 验证命令及结果
-- 注释自审结果；有意延后的 `path:line`、边界与升级条件（无则写无）
-- ub-mode：预期失败原因、Make it Right 范围、质量工具结果或跳过原因
-- CodeGraph `post-write-sync` 的执行、跳过或失败状态
-- 未验证项或残余风险
+运行与改动范围匹配的验证。简单改动默认三行，其他任务按需展开。
+
+1. **结果**写改了什么、为什么改和关键文件。
+2. **验证**写命令及实际结果，含预期失败原因或替代验证依据、Make it Right 范围和复验结果。
+3. **自审**合并注释检查、延后项（无则写无）、质量工具结果或跳过原因、CodeGraph `post-write-sync` 状态。
+
+失败、未验证项、残余风险或实际延后项单独展开，说明影响、`path:line`、边界与升级条件（适用时）。精简展示不省略检查，不把跳过写成通过。
 
 如果验证失败，先按失败信息修复；同一问题连续失败多次或需要产品决策时，再请求用户介入。

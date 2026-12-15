@@ -9,5 +9,5 @@ Gate checksum：
 - 模型由 `fp-brainstorm` 核验真实基类/继承字段/物理存储/约束/migration；评审禁重设计
 - 计划确认前禁改业务代码；执行仅用已确认 task 文件，禁聊天摘要
 - 默认加载 `fp-execute`；仅用户明确要求逐任务确认才用 `semi`
-- 只有用户明确要求 `fp-execute-sdd`/通用 `SDD`/fresh implementer/reviewer isolation 才进 SDD，再选 SDD 逐项确认或自动连续
+- 新执行只有用户明确要求 `fp-execute-sdd`/通用 `SDD`/fresh implementer/reviewer isolation 才进 SDD，再选 SDD 逐项确认或自动连续。续办按已核实的原选择恢复
 - 完成后由 `fp-final-review` 接管最终评审/交接

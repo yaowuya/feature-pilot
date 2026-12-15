@@ -13,6 +13,10 @@ If any anchored plugin resource is missing or unreadable, stop, report the exact
 - 插件根来自 Cursor 提供的当前已安装 `skills/fp-*/SKILL.md` 入口，或已加载的 `adapters/cursor/rules/featurepilot.mdc` 来源路径。首次可相对当前 skill 目录读取 `../_shared/workspace-rules.md`。`${CLAUDE_PLUGIN_ROOT}` 在这里是该已确认根目录的逻辑别名，不是 Cursor 对 Markdown 环境变量替换的保证；传给文件或 shell 工具前必须解析成实际路径。
 - 子 skill 的 `available skills` 元数据可以使用 `fp-*` 短名称。无原生加载工具时，从元数据入口或已经确认的同一插件根读取确切的 `skills/<skill-name>/SKILL.md` 全文；这属于文件读取 fallback，不声称已调用不存在的工具。缺少可信来源或目标资源时停止并报告不完整安装，禁止通过消费者项目搜索或猜测用户目录来补齐。
 
+### fp-explore loader
+
+`fp-prd`、`fp-start` 和 `fp-quick` 用运行时原生技能机制把各自的结构化块传给 `fp:fp-explore`。优先使用可调用的 `Skill` tool（Cursor 用短名）。不可用时按 `available skills` 元数据或 Cursor 已确认的插件根，从已安装的 FeaturePilot 分发目录读取 `skills/fp-explore/SKILL.md` 全文。只有两种机制都无法解析或读取入口时才报告安装问题并停止。不得搜索消费者项目。已加载的规则在同一上下文复用，每次按新块校验和分流，所需资源缺失按上方锚定规则停止。
+
 ## Root and read order
 
 1. Treat the target repository root as the FeaturePilot project root. Look for `fp-docs/` only directly under that root; never inherit a parent workspace.

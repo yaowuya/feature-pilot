@@ -55,7 +55,21 @@ function Test-PrdPrototypeModeDefaults([string]$skillText, [string]$grillText) {
 $skill = Read-Utf8 'skills\fp-prd\SKILL.md'
 $grill = Read-Utf8 'skills\fp-prd-grill-me\SKILL.md'
 $template = Read-Utf8 'skills\fp-prd\prd-template.md'
-$explore = Read-Utf8 'skills\fp-explore\SKILL.md'
+$explore = Read-Utf8 'skills\fp-explore\references\prd-facts.md'
+# A named revision must have a known baseline before the ordinary interview begins.
+$revision = $skill.IndexOf('### Targeted revision', [StringComparison]::Ordinal)
+$interview = $skill.IndexOf('### Shared code-fact exploration', [StringComparison]::Ordinal)
+Assert-Condition ($revision -ge 0 -and $revision -lt $interview) 'resolve named PRDs before the interview'
+Assert-Anchors ($skill.Substring($revision, $interview - $revision)) @(
+    'manifest order', '修订、替换或取消', '差异', '只补问', '重新确认', '全文自检'
+) 'named revision'
+Assert-Anchors $grill @('Targeted revision', '`${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prototype.md`', '全部确认', 'Do not treat interview completion as write approval', '### Special: 0 Bucket C Items') 'independent approval even without blocking questions'
+Assert-Condition (-not $grill.Contains('## Prototype-first Interview')) 'interview preloads prototype-specific questions'
+Assert-Anchors $skill @('Wait for explicit user approval', 'After the final PRD confirmation summary is explicitly approved', '`${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prototype.md`') 'write gate and prototype route'
+Assert-Condition (-not $skill.Contains('scriptOrder[0]')) 'PRD entry still loads prototype implementation details'
+$prototype = Read-Utf8 'skills\fp-prd\prototype.md'
+Assert-Anchors $prototype @('## Prototype-first Interview', 'prototype-blocking decisions', 'must review it') 'on-demand interview'
+Assert-Anchors $prototype @('scriptOrder[0]', 'Wait for explicit user approval', 'do **not** write either PRD Markdown form yet', 'explicit confirmation') 'prototype generation and review'
 $prototypeContract = Read-Utf8 'skills\_shared\prototype-contract.md'
 $command = Read-Utf8 'commands\fp-prd.md'
 $guide = Read-Utf8 'docs\user_guide\init-prd-start.md'
@@ -90,6 +104,8 @@ Assert-Anchors $template @(
     '正文不含 SHA、端口、启动命令、Git 状态、构建日志、文件数或资源计数',
     '不懂代码的产品经理能否只看这份 PRD'
 ) 'prd-template product-language self-review'
+$recovery = [regex]::Match($skill, '(?ms)^## Invalid Output Recovery\s*(.*?)(?=^## |\z)').Value
+Assert-Anchors $recovery @('批准范围', '未授权', '另行批准') 'full review must not expand a targeted revision'
 Assert-Anchors $skill @('product-language gate', 'product-language leakage') 'fp-prd self-review wiring'
 
 # --- P0: code facts cannot decide product scope --------------------------------
@@ -167,7 +183,7 @@ Assert-Anchors $skill @(
     'A UI-heavy idea never selects this mode by itself',
     'present the three options (直接写 PRD / 先做轻量产品线框 / 先做可运行交互原型)'
 ) 'mode routing'
-Assert-Anchors $skill @(
+Assert-Anchors $prototype @(
     '已有前端的原型渲染默认使用 **static-modular**'
     '只有用户确认需要真实组件运行时、构建链或框架行为时才选择 **project-native**'
     '**standalone-html** 仅用于用户明确选择的单文件轻量/遗留场景'
@@ -177,14 +193,14 @@ Assert-Anchors $grill @(
     '只有确认需要真实组件运行时、构建链或框架行为时才推荐 `project-native`'
     '`standalone-html` 仅用于明确选择的单文件或遗留场景'
 ) 'PRD interview prototype-mode recommendation'
-Assert-Condition (-not $skill.Contains('默认在已有前端使用 **project-native**')) 'fp-prd still defaults an existing frontend to project-native'
+Assert-Condition (-not ($skill + $prototype).Contains('默认在已有前端使用 **project-native**')) 'fp-prd still defaults an existing frontend to project-native'
 Assert-Condition (-not $grill.Contains('已有前端默认推荐原生复用')) 'PRD interview still defaults to ambiguous native reuse'
-Assert-Condition (Test-PrdPrototypeModeDefaults $skill $grill) 'PRD runtime consumers disagree with prototype-contract defaults'
-$projectNativeDefaultMutation = $skill.Replace('已有前端的原型渲染默认使用 **static-modular**', '已有前端的原型渲染默认使用 **project-native**')
+Assert-Condition (Test-PrdPrototypeModeDefaults $prototype $grill) 'PRD runtime consumers disagree with prototype-contract defaults'
+$projectNativeDefaultMutation = $prototype.Replace('已有前端的原型渲染默认使用 **static-modular**', '已有前端的原型渲染默认使用 **project-native**')
 Assert-Condition (-not (Test-PrdPrototypeModeDefaults $projectNativeDefaultMutation $grill)) 'mutation survived: fp-prd may default existing frontends to project-native'
 $nativeReuseDefaultMutation = $grill.Replace('已有前端默认推荐 `static-modular`', '已有前端默认推荐原生复用')
-Assert-Condition (-not (Test-PrdPrototypeModeDefaults $skill $nativeReuseDefaultMutation)) 'mutation survived: the PRD interview may recommend ambiguous native reuse'
-Assert-Condition (-not (Test-UiHeavyAutoPrototype $skill)) 'fp-prd routes UI-heavy straight into Prototype-first'
+Assert-Condition (-not (Test-PrdPrototypeModeDefaults $prototype $nativeReuseDefaultMutation)) 'mutation survived: the PRD interview may recommend ambiguous native reuse'
+Assert-Condition (-not (Test-UiHeavyAutoPrototype ($skill + "`n" + $prototype))) 'fp-prd routes UI-heavy straight into Prototype-first'
 Assert-Condition (-not (Test-UiHeavyAutoPrototype $grill)) 'interview routes UI-heavy straight into Prototype-first'
 Assert-Condition (-not (Test-UiHeavyAutoPrototype $guide)) 'user guide routes UI-heavy straight into Prototype-first'
 Assert-Condition (-not $skill.Contains('or when the idea is UI-heavy and a prototype would clarify the requirement faster')) 'fp-prd retains the former UI-heavy mode trigger'

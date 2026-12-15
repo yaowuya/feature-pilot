@@ -21,6 +21,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 ## 0. 入口一次性选择
 
+若由 `fp-merge` 交接，先按第 1 节“合并提交交接”核实本段真实授权，再复用已确定的入口选项。仅有调用标记或 `MERGE_HEAD` 不能证明授权。
+
 先只读核对当前仓库、分支、改动范围和本轮输入；从本地 Git 配置/refs 预填候选信息，未核实值标明待核实，不猜 `main` / `master`。普通模式在 review、修复和任何 Git 写入前完成入口选择。本轮已明确的选项直接复用，不重复询问；其余选项集中在同一次原生问答中，一次收齐所有未明确的选项。支持多问题的工具只调用一次；无原生问答时用一条消息展示完整选择表，不逐项往返。
 
 | 选项 | 本轮选择与条件 |
@@ -47,6 +49,15 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 本地 review、修复、验证和 commit 不需要远端配置或 PR/MR 鉴权；用户要求“只提交”时完成本地步骤后结束。入口选定推送阶段才核实其实际推送目的地，入口选定 PR/MR 阶段才核对宿主能力、目标仓库和已选目标分支；这些检查在 review、修复和 Git 写入前完成，不留到 commit 后补选。远端步骤运行中失败不撤销已完成的本地提交。
 
+### 合并提交交接
+
+仅接受 `fp-merge` 提供的 `caller: fp-merge`、仓库、目标分支、两端 SHA、已批准范围与验证证据。复用本轮普通模式的仅本地 commit 选择，不启用 `auto`，不再问推送或 PR/MR。只解冲突、预演或暂停不授权提交。范围扩大时停止并重新确认。生成产物仍受第 1 节限制，项目要求入库却与规则冲突时先报告并停止。
+
+- 准备合并前仅核对本地前提。实际交接和提交前均须核实当前仓库、分支、`HEAD=T`、唯一 `MERGE_HEAD=S`、`git ls-files -u` 为空和完整暂存范围。状态不符时保留现场，不降级为普通提交、不重新发起合并。
+- 暂存树与 `T` 同树时，只有 `T` 尚未包含 `S` 且本段双亲合并已获批准才继续。此时需要记录历史关系，不能按无差异退出，也不用放宽普通空提交限制。
+- `merge --no-commit` 后单独提交不会自动运行 `pre-merge-commit`。若项目启用该合并检查且本次快照尚未执行，先核实钩子来源、影响和授权，再用 `git hook run pre-merge-commit` 执行，失败即停。重新核对索引及工作区，若有改写，重新审查与验证后再进行最终快照审计。保留正常提交钩子。
+- 以 `git write-tree` 核对交接快照。仅复用同一父序、暂存树、工作区内容和环境下仍有效的验证证据。保留规范、双轨审查、验证、钩子和数据库检查。修复或钩子改写后复审、复测并重判审计。保留 `MERGE_HEAD`，只提交完整已审索引，commit 不带路径。交回提交 SHA、实际父序、最终已审树及验证结果，父序或树不符立即阻塞后续段。
+
 ### 自动模式远端预检
 
 自动模式在任何 Git 写入前完成下列预检；普通模式按入口选定的远端阶段复用相关检查，不因入口已授权而省略核验。
@@ -64,7 +75,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 ## 3. 精确暂存、commit 和 push
 
-1. 审查完成后只用精确路径暂存本轮文件；核对最终 `git diff --cached --stat`、完整 `git diff --cached` 与 `git diff --cached --check`，检查敏感内容、生成物和用户范围外暂存。部分暂存时验证实际提交组合。格式化、hook 或再编辑改变快照后，重审 diff 并重跑受影响验证。无可提交内容就报告，不创建空 commit。
+1. 审查完成后只用精确路径暂存本轮文件；核对最终 `git diff --cached --stat`、完整 `git diff --cached` 与 `git diff --cached --check`，检查敏感内容、生成物和用户范围外暂存。部分暂存时验证实际提交组合。格式化、hook 或再编辑改变快照后，重审 diff 并重跑受影响验证。除第 1 节已核实的同树双亲合并外，无可提交内容就报告，不创建空 commit。
 2. 执行下文“提交前数据库检查”。达到适用的审计和验证条件后才创建 commit。
 3. 提交信息按目标项目约定生成；在已获提交授权的本轮范围内提交。hook 失败先调查，不能绕过；提交失败不推送。提交后核实实际 SHA、提交内容与已审暂存快照、工作区剩余变更。如实际内容与审计快照不一致，停止推送及创建 PR/MR。
 4. 普通模式在**推送前**核对当前分支、脱敏的实际目的地和上游与入口选择一致，展示并核实实际提交 SHA 与已审快照一致；按入口已确认的推送授权执行，不再提问。入口未选推送则在本地提交后结束。显式自动模式在预检范围内推送该 topic 分支，无逐步询问；宿主权限审批仍然有效。推送固定已核实的实际 push URL 和 `refs/heads/<source>:refs/heads/<source>` 单一 refspec；若使用 remote 名，先复核其解析结果仍与预检一致，不依赖隐式 `push.default` 或 `remote.<name>.push` 扩大范围。不强推、不推送目标默认分支。推送失败就停止，不能继续创建 PR/MR。
@@ -73,7 +84,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 1. 从 Git 仓库根运行 `git diff --cached --raw -z --no-abbrev --no-renames --ita-invisible-in-index --no-relative --`，获取全部最终暂存路径、状态和 Git 对象 ID。新增或修改内容从索引读取，删除项查 Git 基线。首次提交以空树为基线。以该快照的配置和源码为准，判断是否命中两类 Django 变更。
    - Django 模型变更，包括 `models.py`、`models/` 和项目实际注册的其他模型入口。
-   - 新增 migration 文件，包括 `migrations/`、`MIGRATION_MODULES` 指向的模块和实际加载的数据库专属补丁。确认新增文件是迁移模块后才命中。
+   - 新增 migration 文件，包括 `migrations/`、`MIGRATION_MODULES` 指向的模块和实际加载的数据库专属补丁。确认新增文件是迁移模块后才命中。合并交接还须检查修改或删除的专属替换补丁，分别从 Git 基线与最终暂存快照核对实际加载路径和映射，任一侧生效即触发双库审计。
 
    确认无命中时记录不适用。候选的归属或暂存内容无法核实时，补齐证据后再决定。工作区中未纳入最终暂存的改动不计入审计。
 2. 命中时，通过宿主原生技能机制加载 `fp:fp-db-adapter`。原生机制不可用时，按共享 workspace 契约映射可信插件根，读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-db-adapter/SKILL.md`。传入 `caller: fp-commit`、`mode: commit-audit`、`database-scope: all`、Git 基线、最终暂存快照，以及命中的 Django `appRoot` 和触发路径。获取达梦和 OceanBase 的逐库结果，加载失败或结果不完整时停止提交。

@@ -547,6 +547,11 @@ Assert-Condition (Test-Path $commitContractValidator) 'focused fp-commit contrac
 & powershell -NoProfile -ExecutionPolicy Bypass -File $commitContractValidator
 Assert-Condition ($LASTEXITCODE -eq 0) 'focused fp-commit contract validator failed'
 
+$mergeContractValidator = Join-Path $root 'scripts\test-merge-contract.ps1'
+Assert-Condition (Test-Path $mergeContractValidator) 'focused fp-merge validator is missing'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $mergeContractValidator
+Assert-Condition ($LASTEXITCODE -eq 0) 'fp-merge contract or isolated Git fixtures failed'
+
 $figmaEvidenceValidator = Join-Path $root 'scripts\test-figma-evidence-contract.ps1'
 Assert-Condition (Test-Path $figmaEvidenceValidator) 'focused Figma evidence contract validator is missing'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $figmaEvidenceValidator
@@ -756,11 +761,15 @@ foreach ($anchor in @(
     'Load `fp-execute` by default'
     'Only use `fp-execute-sdd` when the user explicitly requests it'
     'SDD continuation mode gate'
-    'Step-confirmation SDD'
-    'Automatic-continuation SDD'
+    '`${CLAUDE_PLUGIN_ROOT}/skills/fp-start/sdd.md`'
 )) {
     Assert-Condition ($startSkillText.Contains($anchor)) "fp-start is missing default direct-execution contract: $anchor"
 }
+$startSdd = Read-Utf8 (Join-Path $root 'skills\fp-start\sdd.md')
+foreach ($anchor in @('Step-confirmation SDD', 'Automatic-continuation SDD', 'wait for one explicit choice', 'step-confirmation', 'automatic-continuation')) {
+    Assert-Condition ($startSdd.Contains($anchor)) "fp-start lost SDD mode selection: $anchor"
+}
+Assert-Condition (-not $startSkillText.Contains('Automatic-continuation SDD')) 'fp-start preloads the optional SDD menu'
 Assert-Condition (-not $startSkillText.Contains('Execution strategy gate')) 'fp-start must not force a direct-versus-SDD choice after plan confirmation'
 Assert-Condition ($startSkillText.Contains('Ask this gate only after the user explicitly requests SDD')) 'fp-start must not ask the SDD continuation gate before SDD is explicitly requested'
 $startExecutionSection = [regex]::Match($startSkillText, '(?s)## 阶段 4：执行任务\s*(?<body>.*?)\s*## 最终汇报')

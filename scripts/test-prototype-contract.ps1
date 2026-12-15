@@ -17,6 +17,8 @@ function Assert-Contains([string]$text, [string[]]$values, [string]$name) {
 $contract = Read-Utf8 'skills/_shared/prototype-contract.md'
 $init = Read-Utf8 'skills/fp-init/SKILL.md'
 $prd = Read-Utf8 'skills/fp-prd/SKILL.md'
+Assert-Contains $prd @('`${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prototype.md`', 'Prototype selection gate') 'PRD prototype route'
+$prdPrototype = Read-Utf8 'skills/fp-prd/prototype.md'
 $grill = Read-Utf8 'skills/fp-prd-grill-me/SKILL.md'
 $template = Read-Utf8 'skills/fp-prd/prd-template.md'
 $templates = Read-Utf8 'skills/fp-init/templates.md'
@@ -35,7 +37,7 @@ Assert-Contains $delegation @('fp:fp-prototype-init', 'caller', 'return') 'init 
 Assert-Condition (-not $delegation.Contains('1. ')) 'init still duplicates the prototype provisioning menu'
 Assert-Contains $workspace @('fp-prototype-init', 'Prototype Bases') 'prototype ownership'
 Assert-Condition (-not $workspace.Contains("Only init's separately approved provisioning")) 'workspace retains the old exclusive base owner'
-Assert-Contains $prd @('Missing or stale bases route to `/fp-prototype-init`') 'PRD base recovery'
+Assert-Contains $prdPrototype @('Missing or stale bases route to `/fp-prototype-init`') 'PRD base recovery'
 Assert-Contains $contract @('**fp-prototype-init**', 'manifest-section-only') 'shared base owner'
 
 Assert-Contains $contract @('project-native', 'standalone-html', 'static-modular', 'mock-only', 'no-frontend', 'unknown', 'SSR', 'Storybook', 'baseReference', 'CheckFreshness', 'prototype/manifest.json', 'prototype-bases/<app-id>/manifest.json', 'build-time', 'browser-time', 'not real E2E', 'sourceEntry', 'ownedFiles', 'prototype-conflict') 'shared contract'
@@ -44,11 +46,11 @@ Assert-Contains $contract @('static-modular` 与 `project-native` 共用同一 `
 Assert-Contains $contract @('static-modular`（已有前端默认推荐）', 'project-native`（需要真实组件运行时才选）', '不是失败后的自动降级') 'static-modular default mode'
 Assert-Contains $contract @('它按 `mode` 分派两种字段规则') 'validator mode dispatch'
 Assert-Contains $init @('prototype-contract.md', 'no-frontend', 'approved-prototype-provisioning', 'manifest-only default', 'prototype-bases/', 'prototype-provisioning is not discovery', 'static-modular') 'init'
-Assert-Contains $prd @('prototype-contract.md', 'static-modular', 'project-native', 'standalone-html', 'prototype/manifest.json', 'baseReference', 'CheckFreshness') 'PRD'
+Assert-Contains $prdPrototype @('prototype-contract.md', 'static-modular', 'project-native', 'standalone-html', 'prototype/manifest.json', 'baseReference', 'CheckFreshness') 'PRD'
 Assert-Contains $prototypeInit @('static-modular', 'project-native', 'componentMap', 'scriptOrder', 'no-build') 'prototype init mode selection'
 Assert-Contains $templates @('| App | App Root | Mode | Manifest | When To Read |', 'static-modular') 'init templates mode column'
-Assert-Condition (-not $prd.Contains('- Single-file HTML/CSS/JS.')) 'PRD still forces single HTML globally'
-Assert-Condition (-not $prd.Contains('`prototype.html` remains a single sibling file in either form.')) 'PRD still assumes one prototype path'
+Assert-Condition (-not ($prd + $prdPrototype).Contains('- Single-file HTML/CSS/JS.')) 'PRD still forces single HTML globally'
+Assert-Condition (-not ($prd + $prdPrototype).Contains('`prototype.html` remains a single sibling file in either form.')) 'PRD still assumes one prototype path'
 Assert-Contains $grill @('prototype-contract.md', 'project-native', 'baseReference') 'interview'
 Assert-Contains $template @('prototype/manifest.json', 'prototype.html') 'PRD template'
 Assert-Contains $templates @('Prototype Bases', 'prototype-bases/', 'prototype-contract.md') 'init templates'
@@ -62,7 +64,7 @@ Assert-Contains (Read-Utf8 'commands/fp-init.md') @('no-frontend', 'approved-pro
 Assert-Contains (Read-Utf8 'commands/fp-prd.md') @('project-native', 'standalone-html') 'PRD command'
 Assert-Contains (Read-Utf8 'docs/user_guide/init-prd-start.md') @('prototype-bases/', 'project-native', 'Mock') 'guide'
 Assert-Contains $contract @('prototype.gitignore', 'prototype-gitignore-guard', 'git check-ignore --no-index', 'git ls-files', 'git rm --cached', 'managed block', 'local-only') 'Git protection'
-foreach ($surface in @($prototypeInit, $prd, $archive, $workspace)) {
+foreach ($surface in @($prototypeInit, $prdPrototype, $archive, $workspace)) {
     Assert-Contains $surface @('prototype-gitignore-guard', 'fp-docs/.gitignore') 'prototype writer Git protection'
 }
 Assert-Contains $validator @('test-prototype-ignore.ps1') 'Git ignore test registration'
