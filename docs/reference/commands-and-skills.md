@@ -104,6 +104,8 @@ Cursor 的路径适配 rule 帮助把共享资源定位到实际插件根目录�
 
 `fp-commit` 在入口一次性选择执行终点、推送目的地、PR/MR 目标与合并意向，再核对规范、审查修复并执行已选步骤。普通模式不重复询问已选项，最终合并仍需检查通过后的明确确认；显式 `auto` 创建 PR/MR 后停止。适用条件、规范沉淀与停止边界见 [fp-commit 用户指南](../user_guide/fp-commit.md)。
 
+选择创建 GitLab MR 时，先查同源开放请求。同目标复用；没有时默认在首次推送中使用 Git push options 创建，不要求 GitLab API。目标冲突、无法核实或创建失败时才询问处理方式。创建请求不等于合并，GitHub PR 流程不变。
+
 最终暂存内容有 Django 模型变更或新增 migration 时，`fp-commit` 调用 `fp-db-adapter`，分别审计达梦和 OceanBase。发现适配缺口时暂停提交，待用户确认完整方案后才实施适配。
 
 ### 需求与完整开发
