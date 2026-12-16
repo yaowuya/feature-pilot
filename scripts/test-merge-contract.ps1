@@ -23,6 +23,7 @@ function Assert-Sequence([string]$Text, [string[]]$Steps, [string]$Label) {
 $fetch = 'fetch --no-tags --no-recurse-submodules --refmap='
 $checkout = 'checkout --no-guess --no-overwrite-ignore'
 $ff = 'merge --ff-only --no-autostash --no-overwrite-ignore'
+$normal = 'merge --no-edit --no-autostash --no-overwrite-ignore'
 $pending = 'merge --no-ff --no-commit --no-autostash --no-overwrite-ignore'
 $preview = 'merge-tree --write-tree --name-only --no-messages'
 $skill = Read-Contract 'skills/fp-merge/SKILL.md'
@@ -30,15 +31,23 @@ $commit = Read-Contract 'skills/fp-commit/SKILL.md'
 $command = Read-Contract 'commands/fp-merge.md'
 
 function Assert-MergeRules([string]$Text) {
-    Assert-Sequence $Text @('## 1. 分流', '## 2. 只预演', 'git --no-optional-locks status', '独立对象库', '仅授权快进', '停止', 'git commit-tree <tree> -p T -p S', '## 3. 执行') 'preview isolation'
     Assert-Sequence $Text @(
-        '## 3. 执行', 'git worktree list', '脏工作区', 'git ls-files --others --ignored --exclude-standard',
-        ('`git ' + $fetch + ' <远端> refs/heads/<源分支>`'), 'FETCH_HEAD', 'branch.<目标>.mergeOptions', '--squash',
-        ('`git ' + $checkout + ' <目标短名> --`'), '快进更新目标', '快进前', '必要验证', 'git merge-base --is-ancestor', '已包含',
-        ('`git ' + $ff + ' S`'), ('`git ' + $preview + ' T S`'), ('`git ' + $pending + ' S`')
-    ) 'target and merge order'
+        '## 1. 分流', '新合并默认取远端最新源', '即授权定向抓取源分支', '不再询问用本地还是远端', '## 2. 只预演'
+    ) 'remote freshness default and authorization'
+    Assert-Merge ($Text.Contains('先更新本地源分支')) 'ordinary merge must update the local source before merging'
+    Assert-Sequence $Text @('## 2. 只预演', 'git --no-optional-locks status', '不切分支、不 fetch', '独立对象库', '仅授权快进', '停止', ('`git ' + $preview + ' T S`'), 'git commit-tree <tree> -p T -p S', '## 3. 执行') 'preview isolation'
+    Assert-Sequence $Text @(
+        '## 3. 执行', '核对源与目标', 'git worktree list', '脏工作区', 'git ls-files --others --ignored --exclude-standard',
+        'branch.<分支>.mergeOptions', '--squash', ('`git ' + $checkout + ' <短名> --`'),
+        '先更新本地源分支', '上段实际 SHA', '明确只用本地时不 fetch', '用户明确指定的远端', '源分支的同名上游', '唯一配置的远端', '无法唯一确定',
+        ('`git ' + $fetch + ' <远端> refs/heads/<源分支>`'), 'git rev-parse --git-path FETCH_HEAD', '必须只有一条记录', '第二个 Tab 字段为空', "branch '<源分支>' of ",
+        "git rev-parse --verify 'FETCH_HEAD^{commit}'", '确认与记录的 SHA 一致', '不回退到本地分支或缓存', '本地领先或分叉', ('`git ' + $ff + ' R`'),
+        '核实本地源等于 `R`', '合入目标', '要求最新源不授权更新目标', '项目明文强制', '不主动跑应用测试、lint、E2E 或构建',
+        ('`git ' + $normal + ' S`'), 'Git 决定', '冲突转第 4 节', '特殊执行终点', ('`git ' + $ff + ' S`'), ('`git ' + $pending + ' S`')
+    ) 'sync the local source before ordinary merge'
     Assert-Sequence $Text @('不提交', '不移动目标', '待提交') 'stop before committing'
-    Assert-Sequence $Text @('## 5. 恢复', 'MERGE_HEAD', 'git ls-files -u', '第 4 节', '重新验证', '不重复提交') 'resume state'
+    Assert-Sequence $Text @('## 4. 冲突', '完成同一次合并', 'git ls-files -u', '业务规则互斥', 'git commit --no-edit', '## 5. 恢复') 'ordinary conflict completion'
+    Assert-Sequence $Text @('## 5. 恢复', 'MERGE_HEAD', '沿用已固定的 `S`，不重新抓取', 'git ls-files -u', '第 4 节', '重新验证', '不重复提交') 'resume state'
     Assert-Sequence $Text @('caller: fp-merge', 'git write-tree', '第一父为 `T`', '第二父为 `S`', '已审暂存树', '下一段') 'commit boundary'
     foreach ($rule in @('只用本地时不 fetch', '不自动 stash', '仅授权快进', '不跳过钩子', '不自动推送', '未验证', '实际结果')) {
         Assert-Merge ($Text.Contains($rule)) "missing guard: $rule"
@@ -46,22 +55,37 @@ function Assert-MergeRules([string]$Text) {
 }
 
 Assert-MergeRules $skill
-$mutations = @('独立对象库', '不移动目标', '--no-overwrite-ignore', 'git ls-files -u', '已审暂存树', '不自动推送') | ForEach-Object {
-    $skill.Replace($_, '')
-}
+$mutations = @(
+    '独立对象库', '不移动目标', '--no-overwrite-ignore', 'git ls-files -u', '已审暂存树', '不自动推送',
+    '必须只有一条记录', '第二个 Tab 字段为空', '确认与记录的 SHA 一致'
+) | ForEach-Object { $skill.Replace($_, '') }
 $mutations += $skill.Replace('第一父为 `T`，第二父为 `S`', '第一父为 `S`，第二父为 `T`')
 $mutations += $skill.Replace('--refmap=', '')
 $mutations += $skill.Replace("$pending S", "$pending T")
 $mutations += $skill.Replace("$preview T S", "$preview S T")
+$mutations += $skill.Replace('新合并默认取远端最新源', '新合并默认用本地源')
+$mutations += $skill.Replace('即授权定向抓取源分支', '须再次授权才抓取源分支')
+$mutations += $skill.Replace('不再询问用本地还是远端', '询问用本地还是远端')
+$mutations += $skill.Replace('源分支的同名上游', '目标分支的上游')
+$mutations += $skill.Replace("branch '<源分支>' of ", '任何抓取记录')
+$mutations += $skill.Replace('FETCH_HEAD^{commit}', 'refs/remotes/<远端>/<源分支>^{commit}')
+$mutations += $skill.Replace('不回退到本地分支或缓存', '抓取失败则回退到本地分支或缓存')
+$mutations += $skill.Replace("$ff R", "$ff S")
+$mutations += $skill.Replace("$normal S", "$ff S")
+$mutations += $skill.Replace('不主动跑应用测试、lint、E2E 或构建', '先跑应用全量测试')
+$mutations += $skill.Replace('完成同一次合并', '仅报告冲突后退出')
+$mutations += $skill.Replace('沿用已固定的 `S`，不重新抓取', '重新抓取并取代已固定的 `S`')
 foreach ($mutation in $mutations) {
     $rejected = $false
     try { Assert-MergeRules $mutation } catch {
         if (-not $_.Exception.Message.StartsWith('fp-merge:')) { throw }
         $rejected = $true
     }
-    Assert-Merge $rejected 'unsafe rule removal or reversed merge argument accepted'
+    Assert-Merge $rejected 'unsafe source selection, guard removal or reversed merge argument accepted'
 }
-Assert-Sequence $command @('skills/fp-merge/SKILL.md', '$ARGUMENTS', '只预演', '不提交', '不授权推送') 'command'
+Assert-Sequence $command @('skills/fp-merge/SKILL.md', '$ARGUMENTS', '更新本地源分支', '普通合并', '解冲突', '不主动跑测试', '只预演', '不提交', '不授权推送') 'command'
+$reference = Read-Contract 'docs/reference/commands-and-skills.md'
+Assert-Sequence $reference @('### 本地分支合并', '更新本地源分支', '执行普通合并', '有冲突', '完成同一次合并', '需扩大范围时', '保留现场', '第一段核实后的本地提交', '不授权推送', '### 提交与 PR/MR') 'user-facing merge defaults'
 Assert-Sequence $commit @('caller: fp-merge', '仅本地', 'MERGE_HEAD', '同树', '双亲', 'git write-tree') 'local merge handoff'
 Assert-Sequence $commit @('### 提交前数据库检查', '数据库专属补丁', '修改或删除', 'Git 基线', 'fp:fp-db-adapter') 'patch coverage'
 Assert-Merge ((Read-Contract 'scripts/validate-plugin.ps1').Contains('test-merge-contract.ps1')) 'missing plugin validation entry'
@@ -80,7 +104,7 @@ Assert-Merge ($gitVersion -match '^git version (\d+\.\d+)') 'cannot determine Gi
 Assert-Merge ([version]$Matches[1] -ge [version]'2.38') 'Git 2.38 or newer required for merge fixtures'
 $gitEnv = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'GIT_*' })
 
-function Invoke-FixtureGit([string[]]$Arguments, [string]$At = $repo, [int[]]$Expected = @(0)) {
+function Invoke-FixtureGit([string[]]$Arguments, [string]$At = $repo, [int[]]$Expected = @(0), [ref]$Exit) {
     $saved = $ErrorActionPreference
     try {
         # Windows PowerShell 把 Git 的正常 stderr 进度也包装成 ErrorRecord，按退出码判定。
@@ -92,14 +116,27 @@ function Invoke-FixtureGit([string[]]$Arguments, [string]$At = $repo, [int[]]$Ex
     } finally { $ErrorActionPreference = $saved }
     $text = $output -join "`n"
     Assert-Merge ($Expected -contains $exitCode) "git $Arguments returned $exitCode in $At : $text"
+    if ($null -ne $Exit) { $Exit.Value = $exitCode }
     return $text
 }
 
-function Save-FixtureChange([string]$Path, [string]$Value, [string]$Message) {
-    [IO.File]::WriteAllText((Join-Path $repo $Path), "$Value`n", $utf8)
-    $null = Invoke-FixtureGit @('add', '--', $Path)
-    $null = Invoke-FixtureGit @('commit', '-qm', $Message)
-    return Invoke-FixtureGit @('rev-parse', 'HEAD')
+function Save-FixtureChange([string]$Path, [string]$Value, [string]$Message, [string]$At = $repo) {
+    [IO.File]::WriteAllText((Join-Path $At $Path), "$Value`n", $utf8)
+    $null = Invoke-FixtureGit @('add', '--', $Path) -At $At
+    $null = Invoke-FixtureGit @('commit', '-qm', $Message) -At $At
+    return Invoke-FixtureGit @('rev-parse', 'HEAD') -At $At
+}
+
+function Get-FixtureFetchedCommit([string]$Branch) {
+    # 抓取退出码不能证明来源：只接受与请求匹配的单条合入记录。
+    $file = Invoke-FixtureGit @('rev-parse', '--path-format=absolute', '--git-path', 'FETCH_HEAD')
+    $records = @([IO.File]::ReadAllLines($file, [Text.Encoding]::UTF8))
+    Assert-Merge ($records.Count -eq 1) 'expected exactly one fetched record'
+    $parts = $records[0] -split "`t", 3
+    Assert-Merge ($parts.Count -eq 3 -and $parts[1] -ceq '' -and $parts[2].StartsWith("branch '$Branch' of ", [StringComparison]::Ordinal)) 'fetched record is not the exact source branch'
+    $sha = Invoke-FixtureGit @('rev-parse', '--verify', 'FETCH_HEAD^{commit}')
+    Assert-Merge ($parts[0] -ceq $sha) 'fetched record does not match the pinned commit'
+    return $sha
 }
 
 function Get-FixtureSnapshot {
@@ -119,7 +156,7 @@ function Complete-FixtureMerge([string]$Target, [string]$Source, [string]$Tree) 
     Assert-Merge (-not (Invoke-FixtureGit @('ls-files', '-u'))) 'unresolved index'
     $null = Invoke-FixtureGit @('diff', '--cached', '--check')
     Assert-Merge ((Invoke-FixtureGit @('write-tree')) -eq $Tree) 'stale review'
-    $null = Invoke-FixtureGit @('commit', '-qm', 'reviewed merge')
+    $null = Invoke-FixtureGit @('commit', '-q', '--no-edit')
     $actual = Invoke-FixtureGit @('log', '-1', '--format=%P %T')
     Assert-Merge ($actual -eq "$Target $Source $Tree") 'wrong parents or committed tree'
     Assert-Merge (-not (Invoke-FixtureGit @('status', '--porcelain'))) 'unexpected worktree changes'
@@ -165,9 +202,69 @@ try {
     $null = Invoke-FixtureGit @('remote', 'add', 'fixture', $copy)
     $null = Invoke-FixtureGit @('config', '--replace-all', 'remote.fixture.fetch', '+refs/heads/upstream:refs/heads/release/next')
     $null = Invoke-FixtureGit ($fetch.Split(' ') + @('fixture', 'refs/heads/upstream'))
-    Assert-Merge ((Invoke-FixtureGit @('rev-parse', 'FETCH_HEAD')) -eq $upstream) 'wrong fetch result'
+    Assert-Merge ((Get-FixtureFetchedCommit 'upstream') -eq $upstream) 'wrong fetch result'
     Assert-Merge ((Invoke-FixtureGit @('rev-parse', 'refs/heads/release/next')) -eq $target) 'fetch moved local target'
     Write-Output 'PASS explicit fetch ignores configured local branch destinations'
+
+    # 本地与缓存源都已包含在目标中。显式抓取不改引用，先同步本地源再普通合并。
+    $liveRef = 'refs/heads/release/live'
+    $trackingRef = 'refs/remotes/fixture/release/live'
+    $null = Invoke-FixtureGit @('branch', 'release/live', $source)
+    $null = Invoke-FixtureGit @('update-ref', $trackingRef, $source)
+    $null = Invoke-FixtureGit @('checkout', '-qb', 'release/live', $source) -At $copy
+    $latest = Save-FixtureChange 'remote.txt' 'latest' 'advance remote source' -At $copy
+    $null = Invoke-FixtureGit @('checkout', '-qb', 'dev/latest', $source)
+    $localTarget = Save-FixtureChange 'current.txt' 'keep' 'topic changes'
+    $null = Invoke-FixtureGit @('merge-base', '--is-ancestor', $source, $localTarget)
+    $null = Invoke-FixtureGit @('rev-parse', '--verify', '--quiet', "$latest^{commit}") -Expected 1
+    $null = Invoke-FixtureGit ($fetch.Split(' ') + @('fixture', $liveRef))
+    $fetched = Get-FixtureFetchedCommit 'release/live'
+    Assert-Merge ($fetched -eq $latest) 'fetch did not provide the latest remote commit'
+    Assert-Merge ((Invoke-FixtureGit @('rev-parse', 'HEAD', $liveRef, $trackingRef)) -ceq "$localTarget`n$source`n$source") 'fetch moved a local or tracking branch'
+    $null = Invoke-FixtureGit ($checkout.Split(' ') + @('release/live', '--'))
+    $null = Invoke-FixtureGit @('merge-base', '--is-ancestor', $source, $fetched)
+    $null = Invoke-FixtureGit ($ff.Split(' ') + $fetched)
+    $fixedSource = Invoke-FixtureGit @('rev-parse', '--verify', $liveRef)
+    Assert-Merge ($fixedSource -eq $latest) 'local source was not updated'
+    $null = Invoke-FixtureGit ($checkout.Split(' ') + @('dev/latest', '--'))
+    Assert-Merge ((Invoke-FixtureGit @('rev-parse', 'HEAD')) -eq $localTarget) 'source sync moved the target before its merge'
+    $latestTree = Invoke-FixtureGit ($preview.Split(' ') + @($localTarget, $fixedSource))
+    $null = Invoke-FixtureGit ($normal.Split(' ') + $fixedSource)
+    Assert-Merge ((Invoke-FixtureGit @('log', '-1', '--format=%P %T')) -eq "$localTarget $fixedSource $latestTree") 'ordinary merge did not record the expected parents and tree'
+    Assert-Merge ((Invoke-FixtureGit @('show', 'HEAD:remote.txt')) -eq 'latest') 'latest source files were not merged'
+    Assert-Merge ((Invoke-FixtureGit @('rev-parse', $liveRef, $trackingRef)) -ceq "$latest`n$source") 'merge changed source or tracking ref unexpectedly'
+    Assert-Merge ((Invoke-FixtureGit @('rev-parse', $liveRef) -At $copy) -eq $latest) 'remote source was changed'
+    Write-Output 'PASS update the local source before an ordinary merge of divergent histories'
+
+    # Git 可能对相似引用返回成功；必须核对记录中的分支名和类型，不能只看退出码。
+    $missing = 'refs/heads/release/missing'
+    $null = Invoke-FixtureGit @('branch', 'release/missing', $source)
+    $null = Invoke-FixtureGit @('branch', "suffix/$missing", $latest) -At $copy
+    $refsBefore = Invoke-FixtureGit @('show-ref')
+    $null = Invoke-FixtureGit ($fetch.Split(' ') + @('fixture', $missing)) -Expected 128
+    foreach ($kind in @('branch', 'tag')) {
+        $null = Invoke-FixtureGit @($kind, $missing, $latest) -At $copy
+        $exit = -1
+        $null = Invoke-FixtureGit ($fetch.Split(' ') + @('fixture', $missing)) -Expected @(0, 128) -Exit ([ref]$exit)
+        # 兼容未来直接拒绝相似 ref 的 Git；失败时不读 FETCH_HEAD。
+        if ($exit -eq 0) {
+            $rejected = $false
+            try { $null = Get-FixtureFetchedCommit 'release/missing' } catch {
+                if ($_.Exception.Message -ne 'fp-merge: fetched record is not the exact source branch') { throw }
+                $rejected = $true
+            }
+            Assert-Merge $rejected "accepted similar remote $kind as the exact source"
+        }
+        $null = Invoke-FixtureGit @($kind, '-d', $missing) -At $copy
+    }
+    Assert-Merge ((Invoke-FixtureGit @('show-ref')) -ceq $refsBefore) 'missing source changed a local ref'
+    Assert-Merge (-not (Invoke-FixtureGit @('status', '--porcelain'))) 'missing source changed the worktree'
+    Write-Output 'PASS reject similar remote branches and tags even when fetch succeeds'
+
+    $null = Invoke-FixtureGit @('checkout', '-qb', 'dev/linear', $base)
+    $null = Invoke-FixtureGit ($normal.Split(' ') + $source)
+    Assert-Merge ((Invoke-FixtureGit @('rev-parse', 'HEAD')) -eq $source) 'ordinary merge forced a new commit on linear history'
+    Write-Output 'PASS ordinary merge lets Git fast-forward linear history'
 
     $null = Invoke-FixtureGit ($checkout.Split(' ') + @('release/next', '--'))
     $null = Invoke-FixtureGit @('merge-base', '--is-ancestor', $target, $source) -Expected 1
@@ -211,14 +308,14 @@ try {
     $conflictTarget = Save-FixtureChange 'note.txt' 'target' 'change target'
     $conflicts = Invoke-FixtureGit ($preview.Split(' ') + @($conflictTarget, $conflictSource)) -Expected 1
     Assert-Merge ($conflicts -match '(?m)^note\.txt$') 'preview missed the conflict path'
-    $null = Invoke-FixtureGit ($pending.Split(' ') + $conflictSource) -Expected 1
+    $null = Invoke-FixtureGit ($normal.Split(' ') + $conflictSource) -Expected 1
     Assert-Pending $conflictTarget $conflictSource
     Assert-Merge ((Invoke-FixtureGit @('ls-files', '-u')) -match 'note\.txt') 'no conflict to resume'
     [IO.File]::WriteAllText((Join-Path $repo 'note.txt'), "target`nsource`n", $utf8)
     $null = Invoke-FixtureGit @('add', '--', 'note.txt')
     Assert-Pending $conflictTarget $conflictSource
     $reviewed = Invoke-FixtureGit @('write-tree')
-    Write-Output 'PASS resume unresolved conflict and stop after staging without committing'
+    Write-Output 'PASS ordinary merge preserves conflicts and a resolution can be staged without moving HEAD'
 
     # 第一次钩子只改工作文件并拒绝提交。仅核对暂存树会漏掉这次变化。
     $hook = Join-Path $hooks 'pre-commit'
