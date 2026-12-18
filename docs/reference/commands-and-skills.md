@@ -1,6 +1,6 @@
 # FeaturePilot 命令与技能参考
 
-FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Claude Code 使用 `/fp-*` 命令；Cursor 使用同名原生 skill；Codex 与 DeepSeek Harness 把这些名称当作工作流标签，并加载对应的 `fp:*` skill。
+FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Claude Code 使用 `/fp-*` 命令；Cursor 与 Antigravity 使用同名原生 skill；Codex 与 DeepSeek Harness 把这些名称当作工作流标签，并加载对应的 `fp:*` skill。
 
 命令文件是薄入口，真正的流程、门禁和恢复规则由 `skills/` 中的同名 skill 负责。本文帮助人选择入口，不替代运行时契约。
 
@@ -64,6 +64,10 @@ FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Clau
 在聊天框输入 `/`，选择 `fp-start`、`fp-prd` 等原生 skill；也可用自然语言明确要求使用对应 skill。Cursor manifest 直接指向共享 `skills/`，通过 `commands: []` 排除 Claude 的薄命令适配器，因此无需为每个入口维护一份 Cursor command。上方“Claude Code 命令”表描述的是 Claude 命令文件；Cursor 从对应 skill 获得流程，`fp-db-adapter` 等没有 Claude command 文件的技能也可被发现。[Cursor skill 调用说明](https://cursor.com/docs/skills#how-skills-work)
 
 Cursor 的路径适配 rule 帮助把共享资源定位到实际插件根目录；它不替代 skill 的确认、执行和验证要求。安装与加载检查见 [Cursor 安装指南](../getting-started.md#cursor)。
+
+### Antigravity
+
+Antigravity 通过 `.antigravity-plugin/plugin.json` 直接发现共享 `skills/` 与 `rules/AGENTS.md`，可输入 `/fp-init`、`/fp-start` 等短名称或自然语言调用，也可发现 `fp-db-adapter` 等专项技能。`rules/AGENTS.md` 负责 `${CLAUDE_PLUGIN_ROOT}` 路径解析、>24,000 字节大文件 skill 完整读取以及子代理/浏览器映射。安装与核验见 [Antigravity 安装指南](../getting-started.md#antigravity)。
 
 ### 内部子技能
 

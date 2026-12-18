@@ -13,9 +13,16 @@ If any anchored plugin resource is missing or unreadable, stop, report the exact
 - 插件根来自 Cursor 提供的当前已安装 `skills/fp-*/SKILL.md` 入口，或已加载的 `adapters/cursor/rules/featurepilot.mdc` 来源路径。首次可相对当前 skill 目录读取 `../_shared/workspace-rules.md`。`${CLAUDE_PLUGIN_ROOT}` 在这里是该已确认根目录的逻辑别名，不是 Cursor 对 Markdown 环境变量替换的保证；传给文件或 shell 工具前必须解析成实际路径。
 - 子 skill 的 `available skills` 元数据可以使用 `fp-*` 短名称。无原生加载工具时，从元数据入口或已经确认的同一插件根读取确切的 `skills/<skill-name>/SKILL.md` 全文；这属于文件读取 fallback，不声称已调用不存在的工具。缺少可信来源或目标资源时停止并报告不完整安装，禁止通过消费者项目搜索或猜测用户目录来补齐。
 
+### Antigravity loading adapter
+
+- Antigravity 从原生 `skills/` 加载同一套 `SKILL.md`；共享指令中的 `fp:fp-*` 映射为短名称 `fp-*`。Antigravity 不提供 Claude Code 的 `Skill` tool，也不加载 `commands/`。
+- 插件根来自 Antigravity 提供的已安装 `skills/fp-*/SKILL.md` 入口（向上两级）或已加载的 `rules/AGENTS.md` 来源路径（向上一级）。`${CLAUDE_PLUGIN_ROOT}` 在这里是该已确认根目录的逻辑别名，Antigravity 不会在 Markdown 正文中展开它；传给 `read_file` 或 `run_command` 前必须先解析成实际路径。
+- Antigravity 注入 skill 正文时仅加载前 `24,000` 字节；当任一 `fp-*` skill 被截断或正文超过该上限（如 `fp-execute-sdd`、`fp-final-review`、`fp-brainstorm`、`fp-init`、`fp-coverage`）时，必须先用 `read_file`（超长时分段读取）从同一已确认插件根读完 `skills/<skill-name>/SKILL.md` 全文再继续。
+- 子 skill 从同一已确认插件根直接读取 `skills/<skill-name>/SKILL.md` 全文执行；需要独立 subagent 时映射为 Antigravity 原生 `define_subagent` / `invoke_subagent` / `send_message`；禁止在消费者项目中搜索 `skills/**`，资源缺失时停止并报告不完整安装。
+
 ### fp-explore loader
 
-`fp-prd`、`fp-start` 和 `fp-quick` 用运行时原生技能机制把各自的结构化块传给 `fp:fp-explore`。优先使用可调用的 `Skill` tool（Cursor 用短名）。不可用时按 `available skills` 元数据或 Cursor 已确认的插件根，从已安装的 FeaturePilot 分发目录读取 `skills/fp-explore/SKILL.md` 全文。只有两种机制都无法解析或读取入口时才报告安装问题并停止。不得搜索消费者项目。已加载的规则在同一上下文复用，每次按新块校验和分流，所需资源缺失按上方锚定规则停止。
+`fp-prd`、`fp-start` 和 `fp-quick` 用运行时原生技能机制把各自的结构化块传给 `fp:fp-explore`。优先使用可调用的 `Skill` tool（Cursor/Antigravity 用短名）。不可用时按 `available skills` 元数据或 Cursor/Antigravity 已确认的插件根，从已安装的 FeaturePilot 分发目录读取 `skills/fp-explore/SKILL.md` 全文。只有两种机制都无法解析或读取入口时才报告安装问题并停止。不得搜索消费者项目。已加载的规则在同一上下文复用，每次按新块校验和分流，所需资源缺失按上方锚定规则停止。
 
 ## Root and read order
 

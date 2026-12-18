@@ -497,6 +497,14 @@ foreach ($cursorSuite in @('test-cursor-plugin.ps1', 'test-cursor-install.ps1'))
     Assert-Condition ($LASTEXITCODE -eq 0) "Cursor validator failed: $cursorSuite"
 }
 
+# Antigravity packages shared skills independently; cover discovery, agy manifest, and safe local updates.
+foreach ($antigravitySuite in @('test-antigravity-plugin.ps1', 'test-antigravity-install.ps1')) {
+    $antigravityValidator = Join-Path $root ('scripts\' + $antigravitySuite)
+    Assert-Condition (Test-Path $antigravityValidator) "Antigravity validator is missing: $antigravitySuite"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $antigravityValidator
+    Assert-Condition ($LASTEXITCODE -eq 0) "Antigravity validator failed: $antigravitySuite"
+}
+
 $dbAdapterValidator = Join-Path $root 'scripts\test-db-adapter-contract.ps1'
 Assert-Condition (Test-Path $dbAdapterValidator) 'focused fp-db-adapter contract validator is missing'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $dbAdapterValidator

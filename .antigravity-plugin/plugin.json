@@ -1,0 +1,17 @@
+{
+  "name": "fp",
+  "displayName": "FeaturePilot",
+  "version": "1.0.0",
+  "description": "AI 功能开发引导员：信息层驱动需求、原型/设计、任务计划、TDD 执行、审查与归档。",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "zhong"
+  },
+  "repository": "https://github.com/yaowuya/feature-pilot",
+  "homepage": "https://github.com/yaowuya/feature-pilot",
+  "suggestedPrompts": [
+    "使用 /fp-init 初始化当前项目的 FeaturePilot 信息层",
+    "使用 /fp-explore 调查当前代码结构、约束与改动风险",
+    "使用 /fp-start 开始或继续一个功能的完整开发流程"
+  ]
+}
