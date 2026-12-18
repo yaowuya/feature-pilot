@@ -39,6 +39,7 @@ $intentTargets = @(
     '`skills/fp-prd/SKILL.md`'
     '`skills/fp-quick/SKILL.md`'
     '`skills/fp-commit/SKILL.md`'
+    '`skills/fp-merge/SKILL.md`'
     '`skills/fp-figma/SKILL.md`'
     '`skills/fp-propose/SKILL.md`'
     '`skills/fp-brainstorm/SKILL.md`'

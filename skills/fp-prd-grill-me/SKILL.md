@@ -85,6 +85,8 @@ Unless the user provided a complete PRD or explicitly authorized assumption-base
 
 ## Batch Confirmation Mode
 
+收到 Targeted revision 时，先核对原稿、变更差异和影响范围。未受影响且有明确确认依据的决定标明来源，不重问。保留 A/B 批量审阅，C 项只问未解决的部分。旧稿中的推断、未决项和本次冲突不能当成确认。选定修订、批量确认都不代替最终写入批准。
+
 The PRD interview has two phases: **batch review** (Buckets A/B), then **sequential questions** (Bucket C only).
 
 ### Decision Classification
@@ -214,29 +216,7 @@ Before `fp-prd` writes either PRD form or the resolved prototype, confirm every 
 
 涉及原型模式、基座或构建/预览时，先读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/prototype-contract.md`。访谈只确认需求与批准范围，不创建共享基座。已有前端默认推荐 `static-modular`；只有确认需要真实组件运行时、构建链或框架行为时才推荐 `project-native`，并把目标 app、baseReference、源码/Mock/预览路径及命令/cwd 纳入原型摘要。`standalone-html` 仅用于明确选择的单文件或遗留场景，不因旧模板示例自动仿写 HTML。
 
-## Prototype-first Interview
-
-When `fp-prd` selects Prototype-first mode, this skill narrows the interview to prototype-blocking decisions first. It still requires the user's explicit prototype choice; a UI-heavy idea alone never triggers this interview. Apply Business-first analysis and the Business-object and relation phases first to the business chain, objects, relations, rules and states that the prototype will demonstrate; retain other business unknowns for confirmation before PRD writing. The goal is to create a reviewable the resolved prototype before writing either PRD Markdown form. 原型确认只覆盖已演示的行为，不自动确认未展示的业务规则、异常闭环、版本语义或后台不改结论。
-
-Prototype-first still uses the same Bucket A/B/C discipline:
-
-- Bucket A/B: batch review inferred/default prototype decisions for user correction.
-- Bucket C: ask one at a time, and never self-answer.
-
-Confirm these prototype-blocking decisions before the resolved prototype is written:
-
-- Target page, dialog, wizard, dashboard, or interaction scenario.
-- Primary user and job-to-be-done for the prototype.
-- Page entry point and previous/next navigation context.
-- Key layout regions and hierarchy.
-- Key fields, filters, table columns, actions, and button states.
-- Loading, empty, success, error, disabled, and permission-denied states that must be visible or switchable.
-- Concrete interactions to simulate, such as dialog open/close, form validation, search/filter, table selection, wizard step navigation, submit success/error, and permission-disabled controls.
-- Visual source: existing page, Figma, screenshot, `fp-docs/settings/prototype-style.md`, `fp-frontend-spec`, or neutral default.
-
-Do **not** ask backend implementation questions during the prototype-first interview unless they affect visible behavior or required user states. Backend/API/data/security details can be asked later before PRD writing.
-
-After the prototype is generated, the user must review it. If the user asks for visual or interaction changes, update the prototype and ask for review again. Only after the user explicitly confirms the prototype may `fp-prd` derive PRD requirements from it.
+仅在用户选择原型优先时，按 `${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prototype.md` 中的 Prototype-first Interview 执行。该节由 `fp-prd-grill-me` 负责，只访谈本次演示所需的业务与交互决策。普通 PRD 访谈不预读该节。
 
 ## Minimal Fact Exploration
 

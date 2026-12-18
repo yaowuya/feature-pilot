@@ -2,9 +2,10 @@
 .SYNOPSIS
 Synchronizes installed FeaturePilot runtimes, or checks their files with VerifyOnly.
 .DESCRIPTION
-Defaults to Claude Code, Codex and DeepSeek Harness. CursorOnly delegates to the
-standalone local installer without accessing the other runtimes. CursorHome is
-valid only with CursorOnly; CursorOnly and ClaudeOnly are mutually exclusive.
+Defaults to Claude Code, Codex and DeepSeek Harness. CursorOnly and AntigravityOnly
+delegate to their standalone local installers without accessing the other runtimes.
+CursorHome is valid only with CursorOnly; AntigravityHome is valid only with
+AntigravityOnly; ClaudeOnly, CursorOnly, and AntigravityOnly are mutually exclusive.
 #>
 [CmdletBinding()]
 param(
@@ -14,18 +15,26 @@ param(
     [switch]$VerifyOnly,
     [switch]$ClaudeOnly,
     [switch]$CursorOnly,
-    [string]$CursorHome
+    [string]$CursorHome,
+    [switch]$AntigravityOnly,
+    [string]$AntigravityHome
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-# Cursor is opt-in so existing three-runtime sync never installs another runtime.
+# Cursor and Antigravity are opt-in so existing three-runtime sync never installs another runtime.
 if ($ClaudeOnly -and $CursorOnly) {
     throw '-ClaudeOnly and -CursorOnly are mutually exclusive.'
 }
+if ($AntigravityOnly -and ($ClaudeOnly -or $CursorOnly)) {
+    throw '-AntigravityOnly is mutually exclusive with -ClaudeOnly and -CursorOnly.'
+}
 if ($PSBoundParameters.ContainsKey('CursorHome') -and -not $CursorOnly) {
     throw '-CursorHome requires -CursorOnly.'
+}
+if ($PSBoundParameters.ContainsKey('AntigravityHome') -and -not $AntigravityOnly) {
+    throw '-AntigravityHome requires -AntigravityOnly.'
 }
 
 $excludedTopLevelNames = @('.git', '.agents', '.claude', '.worktrees')
@@ -434,12 +443,18 @@ else {
     Get-FullPath (Join-Path $PSScriptRoot '..\..\..\..')
 }
 
-# Delegate before full validation and Claude/Codex/DSH discovery: Cursor is independent.
-# The standalone installer validates its package and hashes; repository tests run separately.
+# Delegate before full validation and Claude/Codex/DSH discovery: Cursor and Antigravity are independent.
+# The standalone installers validate their packages and hashes; repository tests run separately.
 if ($CursorOnly) {
     $cursorArguments = @{ PluginRoot = $repositoryRoot; VerifyOnly = $VerifyOnly }
     if ($PSBoundParameters.ContainsKey('CursorHome')) { $cursorArguments.CursorHome = $CursorHome }
     & (Join-Path $repositoryRoot 'scripts\install-cursor-plugin.ps1') @cursorArguments
+    return
+}
+if ($AntigravityOnly) {
+    $antigravityArguments = @{ PluginRoot = $repositoryRoot; VerifyOnly = $VerifyOnly }
+    if ($PSBoundParameters.ContainsKey('AntigravityHome')) { $antigravityArguments.AntigravityHome = $AntigravityHome }
+    & (Join-Path $repositoryRoot 'scripts\install-antigravity-plugin.ps1') @antigravityArguments
     return
 }
 Invoke-ExternalCommand -FilePath 'powershell' -Arguments @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $repositoryRoot 'scripts\validate-plugin.ps1')) | Out-Null

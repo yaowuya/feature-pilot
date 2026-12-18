@@ -2,7 +2,7 @@
 description: 只读探索当前项目的事实、行为、方案、约束与风险
 ---
 
-读取并严格执行 `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/SKILL.md`，将自然语言输入「$ARGUMENTS」作为 standalone 输入。
+读取并严格执行 `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/SKILL.md`。原样转交「$ARGUMENTS」。自然语言使用 standalone，内部调用方的结构化请求按内部契约校验，校验失败不转为 standalone。
 
 Gate checksum：
 

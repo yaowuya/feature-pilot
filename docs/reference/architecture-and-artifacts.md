@@ -2,7 +2,7 @@
 
 本文面向希望理解 FeaturePilot 内部结构、信息层和证据模型的开发者。它是人类可读的技术说明；Agent 执行时仍以 [`skills/`](../../skills/) 和 [`skills/_shared/`](../../skills/_shared/) 中的运行时契约为准。
 
-## 一张图看懂四端架构
+## 一张图看懂五端架构
 
 ```mermaid
 flowchart LR
@@ -11,6 +11,7 @@ flowchart LR
         CX[Codex\nAGENTS.md router]
         DSH[DeepSeek Harness\n~/.dsh/skills]
         CURSOR[Cursor\n.cursor-plugin/plugin.json]
+        AGY[Antigravity\n.antigravity-plugin/plugin.json]
     end
 
     subgraph Contract[共享流程]
@@ -31,6 +32,7 @@ flowchart LR
     CX --> SKILL
     DSH --> SKILL
     CURSOR --> SKILL
+    AGY --> SKILL
     SKILL --> SHARED
     MANIFEST --> SKILL
     SETTINGS --> SKILL
@@ -38,12 +40,13 @@ flowchart LR
     SKILL --> CHANGE
 ```
 
-四种运行时共享同一套 Markdown skill：
+五种运行时共享同一套 Markdown skill：
 
 - Claude Code 通过 `commands/fp-*.md` 进入；
 - Codex 通过根目录 `AGENTS.md` 把意图路由到 skill；
 - DeepSeek Harness 从用户技能根加载 `fp-*` 与 `_shared/`；
-- Cursor manifest 直接发现 `skills/`，原生调用同名 skill，并用 `adapters/cursor/rules/` 锚定插件资源路径。
+- Cursor manifest 直接发现 `skills/`，原生调用同名 skill，并用 `adapters/cursor/rules/` 锚定插件资源路径；
+- Antigravity manifest 直接发现 `skills/`，原生调用同名 skill，并用 `rules/AGENTS.md` 锚定插件资源、处理 24,000 字节正文上限与宿主工具映射。
 
 安装、更新和缓存刷新方式见 [开始使用 FeaturePilot](../getting-started.md)。
 
@@ -71,6 +74,10 @@ flowchart LR
 资源根从当前已加载 skill、插件根或适配 rule 的实际来源路径推导，不能从消费者项目 cwd 猜测。共享 Markdown 中的 `${CLAUDE_PLUGIN_ROOT}` 是 FeaturePilot 的逻辑占位符，在 Cursor 中也映射到这个已解析根目录；不要求环境里存在同名变量，也不宣称 Cursor 会自动替换 Markdown 正文。官方明确记载的 `${CURSOR_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_ROOT}` 自动展开适用于 MCP 配置字段。[MCP 路径变量](https://cursor.com/docs/reference/plugins#mcp-servers)
 
 独立安装脚本复制并校验受管文件，维护 wrapper 的 `-CursorOnly` 委托它；这属于运行时分发，不增加另一套 skills。SHA-256 一致只能证明文件一致，IDE/CLI 实际发现、路径解析和工作流加载仍需 smoke check。具体操作见 [Cursor 安装指南](../getting-started.md#cursor)。
+
+### Antigravity：共享资源的路径与大文件适配
+
+`.antigravity-plugin/plugin.json` 提供插件元数据与 `assets/logo.svg`；Antigravity 原生从插件根发现 `skills/` 与无 frontmatter 的 `rules/AGENTS.md`，不加载 `commands/`。`${CLAUDE_PLUGIN_ROOT}` 在 Antigravity 中同样映射到已加载 skill 或 `rules/AGENTS.md` 推导出的插件根目录，需在文件或命令调用前解析为实际路径；超过 24,000 字节注入上限的大文件 skill 通过 `read_file` 读取全文，确保后续阶段门禁与收尾规则完整生效。独立安装脚本把受管文件同步到 `~/.gemini/config/plugins/fp`，具体见 [Antigravity 安装指南](../getting-started.md#antigravity)。
 
 ### shared contract：跨流程规则
 

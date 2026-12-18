@@ -1,6 +1,6 @@
 # 开始使用 FeaturePilot
 
-FeaturePilot 在 Claude Code、Codex、DeepSeek Harness 与 Cursor 中共享同一套 `skills/`。选择一个运行时完成安装，然后按对应的重启或新建会话要求开始使用。
+FeaturePilot 在 Claude Code、Codex、DeepSeek Harness、Cursor 与 Antigravity 中共享同一套 `skills/`。选择一个运行时完成安装，然后按对应的重启或新建会话要求开始使用。
 
 ## 文档怎么读
 
@@ -21,6 +21,7 @@ FeaturePilot 在 Claude Code、Codex、DeepSeek Harness 与 Cursor 中共享同�
 | Codex | personal plugin source/cache | 创建 new task |
 | DeepSeek Harness | `~/.dsh/skills` 或 `$DSH_HOME/skills` | 新会话自动加载，无需重启 |
 | Cursor | `.cursor-plugin/plugin.json` 加载共享 skills；本地目录或 CLI `--plugin-dir` | IDE reload 后检查 Customize；CLI 新建会话 |
+| Antigravity | `.antigravity-plugin/plugin.json` 与 `rules/AGENTS.md` 加载共享 skills；安装到 `~/.gemini/config/plugins/fp` | 下一轮自动发现；若 Customizations UI 未缓存可刷新或重启 |
 
 ## Claude Code
 
@@ -107,6 +108,32 @@ agent --plugin-dir "D:\01-code\feature-pilot"
 
 仓库还提供 `.cursor-plugin/marketplace.json`，其中单个 `source: "."` 条目指向根插件，可用于 Cursor 的 **From GitHub Repository** 导入。导入前需把这些文件推送到所选远程版本；未推送的本地改动不会出现在 GitHub 导入中。此配置不代表 FeaturePilot 已在 Cursor 官方市场上架，是否能导入仍需实际验证。[仓库导入说明](https://cursor.com/docs/skills#installing-skills-from-a-repository)
 
+## Antigravity
+
+Antigravity 使用仓库的 `.antigravity-plugin/plugin.json`、`assets/logo.svg`、`rules/AGENTS.md` 与同一套 `skills/`。安装后可在对话中使用 `/fp-init`、`/fp-quick`、`/fp-start` 等原生短名称 skill，或直接以自然语言点名使用。`rules/AGENTS.md` 会在插件启用期间常驻生效，负责解析 `${CLAUDE_PLUGIN_ROOT}`、映射子代理与宿主工具，并确保超过 Antigravity 24,000 字节单次注入上限的大文件 skill（如 `fp-execute-sdd`、`fp-final-review`、`fp-brainstorm`、`fp-init`、`fp-coverage`）在执行前通过 `read_file` 完整读取。
+
+### 本地安装与更新
+
+在 FeaturePilot 仓库根目录使用 Windows PowerShell 5.1 或 `pwsh` 运行独立安装脚本，无需先安装或配置其他运行时：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-antigravity-plugin.ps1
+```
+
+脚本把受管文件（`.antigravity-plugin/`、`skills/`、`scripts/`、`rules/`、`assets/`）复制到 `~/.gemini/config/plugins/fp/`（排除 `.claude-plugin/`、`commands/` 等其他运行时目录），并逐文件校验 SHA-256；更新时重复运行即可。仅核对安装文件、不写入时运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-antigravity-plugin.ps1 -VerifyOnly
+```
+
+| 参数 | 用途 |
+|---|---|
+| `-AntigravityHome <path>` | 指定 Antigravity 配置根目录（默认 `~/.gemini/config`）；安装位置为 `<AntigravityHome>/plugins/fp` |
+| `-PluginRoot <path>` | 指定 FeaturePilot 源码根目录，默认使用脚本所属仓库 |
+| `-VerifyOnly` | 只比较受管安装文件与源码，不执行安装或更新 |
+
+安装或更新后，可通过 `agy plugin list --json` 与 `agy plugin validate` 核对插件识别和组件数；语言服务器通常会在下一轮自动发现插件技能，若 **Customizations / Plugins** 页面尚未缓存新建目录，可刷新 UI 或重启 Antigravity。
+
 ## 可选 CodeGraph
 
 CodeGraph 是代码定位和影响分析的可选导航层，不是 FeaturePilot 前置依赖。`fp-init` 未检测到 CLI 时会提供自动安装、展示步骤或跳过；对应当前 CLI 状态只询问一个决定，一次批准覆盖所选路径中的全局安装、可选用户级 Agent MCP 配置和当前项目首次建图，并按顺序逐步汇报。唯一允许的自动安装命令是：
@@ -139,7 +166,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\.agents\skills\sync-plugin
 powershell -NoProfile -ExecutionPolicy Bypass -File .\.agents\skills\sync-plugin-runtimes\scripts\sync-plugin-runtimes.ps1 -CursorOnly
 ```
 
-`-CursorOnly` 与 `-ClaudeOnly` 互斥；后者只更新 Claude Code。Cursor 的独立安装不依赖该维护 wrapper，安装后仍需按上文执行 IDE/CLI 加载检查。
+仅同步 Antigravity 时可用 `-AntigravityOnly`（同样支持 `-VerifyOnly` 与 `-AntigravityHome`）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\.agents\skills\sync-plugin-runtimes\scripts\sync-plugin-runtimes.ps1 -AntigravityOnly
+```
+
+`-CursorOnly`、`-AntigravityOnly` 与 `-ClaudeOnly` 互斥；后者只更新 Claude Code。Cursor 与 Antigravity 的独立安装均不依赖该维护 wrapper，安装后仍需按上文执行加载检查。
 
 ## 验证仓库插件
 

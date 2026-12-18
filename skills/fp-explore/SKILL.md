@@ -12,33 +12,21 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` only when the obj
 
 # FeaturePilot Explore
 
-`fp-explore` is a read-only thinking and investigation capability. It supports a public natural-language `mode: standalone` and exact structured internal profiles. It does not implement, write artifacts, advance stages, or provide confirmation.
+只读调查事实、约束、选项与风险。公开输入为 `mode: standalone`，内部请求按 caller/profile 一一匹配。调查结果和建议不构成批准。范围、提问、决策、实施、验证、恢复和阶段推进由调用方负责。
 
-## Authority and ownership
+## 按输入加载
 
-This file is the sole authority for standalone behavior, profiles, budgets, evidence, safety, external research, result shape, and handoffs. The public command only delegates here.
+自然语言只走公开模式。内部请求先校验下方调用契约（含研究授权），通过后只读匹配行的文件。切换 profile 时重新校验，不预读其他分支。缺失资源按 workspace 规则停止。
 
-`fp-explore` owns investigation, search, evidence collection, verified-fact classification, inference, uncertainty, technical risk, option comparison, diagrams, and handoff recommendations.
+| 输入 | 必读规则 |
+| --- | --- |
+| `standalone` (at most one substantive question per turn) | `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/references/standalone.md` |
+| `fp-quick` + `quick` | `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/references/quick.md` |
+| `fp-prd` + `prd-facts` | `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/references/prd-facts.md` |
+| `fp-start` + `start-routing` | `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/references/start-routing.md` |
+| `research` 附加规则，仅在提议外部研究、验证授权边界或使用批准的外部来源时读取 | `${CLAUDE_PLUGIN_ROOT}/skills/fp-explore/references/research.md` |
 
-Callers own user questioning, product decisions, scope convergence, confirmations, artifact writes, stage transitions, implementation, testing, validation, and recovery. Internal profiles return caller-owned blocking questions and then return control to the caller. Exploration findings and recommendations never count as user approval or confirmation.
-
-## Modes
-
-### Public mode: standalone
-
-`/fp-explore [topic-or-change]` accepts empty input, a vague idea, a repository question, a problem, an option comparison, or an explicitly named active change. Follow relevant threads naturally; do not force a questionnaire or mandatory artifact. Reflect current understanding and ask at most one substantive question per turn.
-
-For non-empty input, ground conclusions in the current repository. Search before reading, inspect the smallest useful source/interface/test/configuration set, separate facts from inference and decisions, and synthesize when the objective is answered or a boundary is reached.
-
-For empty input, perform only bounded orientation: applicable root instructions, `fp-docs/manifest.md` as an index, a shallow directory view, build/run/test entry configuration, primary entrypoints, local branch/status, and at most five recent commits. Exclude broad business/test trees, dependencies, generated output, caches, build output, lockfile bodies, large fixtures, binaries, secrets, customer data, historical changes, archives, and unrelated history. Return a concise project portrait and one project-grounded open question.
-
-### Internal profiles
-
-Allowed pairs are exact: `fp-prd` + `prd-facts`, `fp-start` + `start-routing`, and `fp-quick` + `quick`.
-
-- `prd-facts`: existing user-visible behavior as product-language current behavior, implementation entrypoints, interface/data facts, adjacent product patterns, and technical constraints. It never answers product scope, goals, acceptance criteria, permissions policy, or prototype decisions.
-- `start-routing`: current PRD/stage evidence, quick-versus-full evidence, implementation boundaries, and minimum reusable next-phase context. It never selects the route or advances a stage.
-- `quick`: candidate files, reusable code/test patterns, verification paths, blockers, and advisory quick suitability. It never plans, approves, implements, or validates the change.
+调用只授权本地调查。外部搜索、URL、远端 Git、注册表与网络文档须另获明确的有界批准。内部请求默认 `not-authorized`，有缺口返回调用方，禁止自行联网或向用户提问。
 
 ## Internal invocation contract
 
@@ -105,122 +93,48 @@ profile-fields:
 
 A recognized profile keeps its profile-specific fields even when blocked. Invalid invocation uses `status: blocked`, `budget-status: not-started-invalid-invocation`, and `n/a` where a profile field cannot be determined.
 
-`prd-product-surface-facts` is the only prd-facts field safe by default for PRD prose, and only after the caller converts it to product language. `prd-implementation-evidence` stays implementation detail for later design and execution; PRD writers must not copy it into PRD prose.
-
-## Repository investigation flow
-
-### Non-empty standalone input
-
-1. Resolve the target root and applicable engineering instructions.
-2. Read `fp-docs/manifest.md` first when present, as an index only.
-3. Translate the objective into exact terms, strings, routes, APIs, models, components, symbols, configuration, and tests.
-4. Decide whether the CodeGraph Stage 0 fast path applies; it never installs CodeGraph or creates a project graph.
-5. Search before opening files; inspect implementation, interfaces, tests, configuration, and adjacent patterns only as needed.
-6. Separate verified facts, inferences, risks, unknowns, stale navigation hints, and user-owned decisions.
-7. Ask one question only when its answer materially changes scope, meaning, conclusions, or a safety boundary.
-8. Synthesize when answered, budget-exhausted, blocked by a decision, awaiting research consent, or reaching mutation.
-
-### Empty standalone input
-
-Use the bounded orientation defined under public mode. Do not scan the whole repository. Name excluded/uninspected areas when a budget is reached.
-
-### Internal one-pass flow
-
-1. Validate the invocation.
-2. Investigate the profile objective within scope and budget.
-3. Return product ambiguity or missing permission as caller-owned questions.
-4. Deliver one deterministic result under the internal return contract and end only the exploration procedure; when running in the same context, resume the caller's next step in the same turn.
-
-A caller may reinvoke with a narrower objective and still-valid verified facts. Do not silently broaden the current call.
+一次内部请求只返回一个结果。遇到阻塞、授权缺口或预算耗尽时交还调用方。可缩小目标后重入并复用仍有效的证据，不扩大当前范围。
 
 ## Progressive low-context inspection
 
-Apply this contract to every non-empty standalone exploration and every internal profile. Empty standalone orientation keeps its existing bounded scope and reads only the smallest necessary range; it does not inherit the `quick` numeric limits below. Non-empty standalone uses `standard` as its default budget unless the user explicitly narrows the investigation. Broad permission such as “read whatever you need” permits relevant local inspection but is not an explicit request for comprehensive full-file review.
+非空 standalone 和全部内部请求均遵守下列顺序与预算。先定位，证据足够即停止。Broad read permission is not an explicit request for comprehensive full-file review.
 
 ### Stage 0 - CodeGraph fast path
 
-仅当问题涉及代码位置、符号关系、调用链、数据流、影响范围或相关源码候选时启用。按需读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/codegraph.md`；空输入 orientation、纯文档事实或精确非代码字符串搜索不主动触发本阶段。
+仅在定位代码、符号、调用链、数据流或影响范围时，按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/codegraph.md` 走 `MCP -> CLI -> native search`。只查当前项目根目录的 `.codegraph/`，缺失、失效、精确非代码检索或任一步不可用时 `fall back to Stage A`。本流程不安装、不配置、不首次建图。遵循 `at most one status check` 和一次必要的查询前同步，`do not run status again after sync`。只读宿主不允许缓存更新时跳过同步并回退。复用本工作流健康状态，故障只记录一次。
 
-路由标识固定为 `MCP -> CLI -> native search`，面向用户说明为 `MCP → CLI → 原有搜索`：
-
-1. 只检查当前目标项目根目录的 `.codegraph/`。不存在时将本工作流状态记为 `unavailable`，可建议之后运行 `/fp-init`，然后 `fall back to Stage A`。
-2. 第一次需要代码图时解析一次工作流状态。当前会话暴露 CodeGraph MCP 时优先使用 `codegraph_explore`；需要且可用的健康能力优先由 MCP 提供，否则使用 CLI。
-3. CLI 与项目图可用时，本工作流 `at most one status check`，运行 `codegraph status <project-root> --json`。待同步时最多运行一次 `codegraph sync <project-root> --quiet`，并且 `do not run status again after sync`。
-4. 状态为 `ready-mcp` 时调用 `codegraph_explore`；状态为 `ready-cli` 时调用 `codegraph explore --path <project-root> --max-files <budget> <query>`。
-5. MCP、CLI、索引、同步、查询或语言支持失败时，只记录一次精简降级原因，将状态记为 `unavailable`，并 `fall back to Stage A`。同一工作流不重复重试。
-
-`fp-explore` 不安装 CLI、不配置 Agent，也不执行首次建图。增量 `sync` 只能更新现有 `.codegraph/` 派生缓存，不得修改源码或 FeaturePilot 产物；宿主只读权限不允许缓存更新时，跳过同步并回退，不请求扩大写权限来维持探索。
-
-`<budget>` 使用当前 profile 剩余的候选路径上限；剩余预算为零时跳过查询。CodeGraph 返回的路径计入 `candidate paths`，有界源码摘录计入 `local read windows`，整文件内容计入 `unbounded application-file reads`，相应文件也计入 distinct-file budget。CodeGraph 查询本身计入一次 search/static inspection。不得把 `--max-files` 当成必须耗尽的配额，也不得绕过 quick `8 / 8 / 1` 上限。
-
-所有图结果均为 `navigation-hint-only`。候选定位后必须用 `current source`、测试或命令输出复核会影响范围、契约、修改或结论的事实；图结果本身不能成为完成证明。证据充分时可直接进入 Stage C，候选不充分或需要精确匹配时从 Stage A/B 继续。
+优先 `codegraph_explore`，否则用 `codegraph explore --path <project-root> --max-files <budget> <query>`。候选剩余上限为零则跳过。图查询计一次搜索，路径、摘录、整读和文件照常计数。结果仅作 `navigation-hint-only`，到 Stage C 核对 current source、测试或命令输出。候选不足时继续 A/B。
 
 ### Stage A - Glob candidate paths
 
-1. Translate the objective into exact filenames, directories, symbols, routes, APIs, models, components, configuration keys, error text, and test names.
-2. Use `Glob` or an equivalent path search before reading application files. Rank candidate paths by direct relevance instead of promoting every match into the read set.
-3. Exclude dependencies, generated files, caches, build output, binaries, large fixtures, historical archives, and unauthorized sensitive scope.
-4. When path evidence already answers whether or where something exists, cite the path and stop; do not open the file to repeat the same fact.
+把目标转成路径、符号、路由、字段、命令和测试名。先用 Glob 或等价路径搜索，按直接相关性筛选。排除依赖、缓存、生成物、大型 fixture、历史归档、二进制和未授权内容。仅路径即可回答时直接引用。
 
 ### Stage B - Grep symbols and hit lines
 
-1. Use `Grep` or an equivalent content/symbol search within candidate paths or a bounded directory before opening application files.
-2. Search exact symbols, imports, call sites, routes, fields, component names, and test names before broadening keywords. If an exact search has no result, make at most one evidence-based expansion by synonym, naming convention, or path.
-3. Prefer results that include paths, line numbers, and only the context needed to choose a read window.
-4. When search evidence is sufficient, cite it directly. Never full-file read every file returned by a broad search.
+候选范围内先精确查符号、导入、调用、路由、字段和测试。无命中最多按证据扩展一次同义词、命名或路径。记录路径和行号，命中足够则直接引用，不批量打开匹配文件。
 
 ### Stage C - ranged Read around evidence
 
-1. After a relevant hit, use `Read(offset, limit)` or an equivalent range read. The default window is **80-160 lines**.
-2. Align a window to a complete function, class, component section, serializer, route group, configuration block, or test case rather than mechanically centering a fixed number of lines.
-3. A hit near a file boundary may use a shorter window. A semantic unit slightly larger than 160 lines may use one adjacent focused window.
-4. Do not reread an already covered range without new evidence. Record each actual range in `inspected-scope`.
-5. If a window ends inside the relevant semantic unit, read one adjacent window; do not jump directly to an unbounded read.
+默认 `80-160 lines`，围绕命中取最小完整语义单元，边界可缩短。跨边界可补相邻窗口。记录实际区间，无新证据不重复读取。冲突时先查调用方和测试。
 
 ### Stage D - justified full-file Read
 
-Escalate in this order: read the adjacent portion of the same semantic unit, search the missing definition/reference/test, read a second directly relevant local window, and only then consider an unbounded full-file Read.
+先补同一单元相邻部分、搜索缺失定义或用例、再读第二个针对性窗口。应用源码、测试或配置已知或可安全判断为 over 300 lines 时默认禁止无界整读。统计行数或结构计一次检查。整读须至少满足一项：
 
-For application source, test, or configuration files known or state-neutrally confirmed to be **over 300 lines**, an unbounded Read is prohibited by default. A line-count or structure check counts as a search/static inspection; do not full-read first and justify it afterward.
+- 不超过 300 行且整体结构直接相关。
+- 分散的控制流或数据流无法通过窗口可靠重建。
+- 注册、导入副作用、生命周期、路由或配置依赖全局顺序。
+- 单文件组件各部分紧密耦合，分读会遗漏关键交互。
+- 两个相关窗口仍有冲突或影响结论的缺口。
+- 用户明确要求全面审查该文件，仍遵守预算和安全边界。
 
-An unbounded Read is allowed only when at least one observable condition holds:
-
-- the file is at most 300 lines and its whole structure is directly relevant;
-- control flow or data flow spans multiple non-adjacent regions that focused windows cannot reconstruct reliably;
-- registration, import side effects, lifecycle behavior, route aggregation, or configuration precedence requires global ordering;
-- a single-file component has tightly coupled template, script, state, and methods that lose a material interaction when separated;
-- two directly relevant local windows still expose conflicting patterns or a conclusion-changing evidence gap;
-- the user explicitly requests a comprehensive review of that file, within all safety and budget boundaries.
-
-Before any unbounded Read, state the missing evidence, why search or ranged windows cannot resolve it, and why that file's global structure is directly relevant. “Need more context,” “the file is important,” and “for complete understanding” are not sufficient reasons.
-
-Do not use Bash to dump a whole file or otherwise bypass the ranged-Read threshold. When the available tool cannot read a range safely, use a dedicated search/structure tool or report the limitation.
+Before any unbounded Read, state the missing evidence, why search or ranged windows cannot resolve it, and why global structure matters. Do not use Bash to dump a whole file or bypass the threshold. 无法安全分段时改用检索或报告局限。
 
 ### Supplemental read counters
 
-Every non-empty exploration tracks these counters in addition to the existing budget profile:
+所有非空调查记录进入内容调查的 `candidate paths`、分段读取的 `local read windows`、应用源码/测试/配置的 `unbounded application-file reads`。每个窗口独立计数，随后整读再计一次。根指令、短索引、明确短小的 FeaturePilot 契约不计应用整读，仍计不同文件数。Any tool that returns application-file content follows the same accounting by semantic effect. 仅 quick 另有硬上限，见当前分支。
 
-- `candidate paths`: paths promoted from search results into further content investigation;
-- `local read windows`: explicit ranged reads;
-- `unbounded application-file reads`: unbounded reads of application source, tests, or configuration.
-
-Different ranges in one file are separate local read windows. Overlapping ranges without new evidence are forbidden. A ranged read followed by an unbounded read increments both supplemental counters. Any tool that returns application-file content follows the same accounting by semantic effect: a bounded excerpt is a local read window and a whole-file dump is an unbounded application-file read. Root instructions, a short manifest/index, and an explicitly short FeaturePilot contract do not increment `unbounded application-file reads`, but still count under the existing distinct-file budget and follow smallest-necessary reading. Any ranged read also makes that file count once under the existing distinct-file budget.
-
-The `quick` profile has these additional hard maxima:
-
-- initial candidate paths: 8
-- local read windows: 8
-- unbounded application-file reads: 1
-
-Keep only the eight most directly relevant initial candidates and list the remainder as uninspected. The unbounded read is not a quota; it still requires the Stage D conditions and reason. At any `quick` supplemental maximum, return `complete`, `partial`, or `blocked` from the available evidence instead of widening the search or bypassing the counter. When multiple supplemental maxima are reached, report the counter that blocks the immediate next evidence-gathering action; use the precedence `quick-local-read-windows`, then `quick-candidate-paths`, then `quick-unbounded-application-file-reads` when more than one would block that same action. Use the existing `budget-exhausted:<counter>` form, including `budget-exhausted:quick-candidate-paths`, `budget-exhausted:quick-local-read-windows`, or `budget-exhausted:quick-unbounded-application-file-reads`, and list uninspected areas for the caller.
-
-Other profiles and non-empty standalone follow the same stages, threshold, and counters without the fixed `8 / 8 / 1` maxima. They remain bounded by their current budget and stop as soon as sufficient evidence exists; a budget is never a quota to consume.
-
-### Parallelism and boundaries
-
-Known-scope, independent `Glob`, `Grep`, and ranged `Read` operations may run in parallel. Never parallelize multiple unknown-scope unbounded reads. A standalone cross-module investigation may use read-only subagents only for genuinely independent scopes; each subagent follows this same contract and returns a summary, paths, lines, ranges, counters, and uninspected areas. The rule is: quick does not spawn subagents for a single search problem. Evident independent workstreams are scope evidence for `fp-quick`, not permission to expand the quick investigation.
-
-If candidates conflict, search callers and tests before widening reads. If targeted evidence remains insufficient, return the uncertainty, risk, or caller-owned question rather than guessing.
+只并行已知范围且独立的路径、内容搜索和分段读取。跨模块的 standalone 调查仅可对独立范围使用只读子代理，遵守同一边界并返回摘要、路径、行号、区间、计数及未查范围。
 
 ## Budget profiles
 
@@ -239,18 +153,7 @@ On exhaustion, return `complete` only if evidence answers the objective, `partia
 
 ## Evidence classification and context precedence
 
-Keep facts, inferences, risks, unknowns, and decisions distinct. Cite repository facts as `path:line` where available. Give every inference high/medium/low confidence and supporting evidence. Intel and historical text are navigation hints until current evidence verifies them.
-
-Precedence:
-
-1. current explicit user instructions;
-2. the invocation and user-confirmed caller context;
-3. current code, tests, interfaces, and local Git evidence;
-4. allowed current-slug FeaturePilot artifacts;
-5. shared FeaturePilot contracts and this skill;
-6. stale intel, historical docs, comments, and names.
-
-Current code may disprove a stale assumption but cannot override a user-confirmed target requirement. Return the conflict. When evidence cannot decide intended behavior, return a caller-owned question.
+区分事实（尽量附 `path:line`）、推断（high/medium/low 和依据）、风险、未知与用户决策。按当前明确指令、调用及确认上下文、当前代码/测试/接口/本地 Git、获准的本次产物、共享契约、历史提示的顺序判断。intel 仅供导航。代码可否定现状假设，不能改写已确认目标。说明冲突，缺口交还用户或调用方。
 
 ## Read-only and sensitive-data boundary
 
@@ -271,51 +174,4 @@ When side effects are uncertain, inspect source directly or report the limitatio
 
 Exclude `.env`, credentials, tokens, cookies, private keys, credential stores, customer data, production exports, backups, unrelated private directories, and sensitive logs by default. If an explicitly named sensitive local scope is necessary, inspect the minimum, never reproduce secrets, and never transmit private source, customer data, or credentials externally. Return blocked when safe investigation is impossible.
 
-## External research approval envelope
-
-Local repository inspection is authorized by invocation. Web search, URL fetches, registries, remote Git, network documentation tools, and metadata downloads require separate bounded approval.
-
-Present this exact envelope before public research:
-
-```markdown
-External research request:
-- Exact question:
-- Why local evidence is insufficient:
-- Allowed sources or domains:
-- Maximum sources: 1-5, default 3
-- Version or recency requirement:
-- Repository terms allowed in queries:
-- Expiration: this turn only | until this question is answered
-```
-
-One envelope authorizes only that question, domains/source types, count, recency, query terms, and expiration. Do not expand it to later calls, package registries, remote Git, or private content.
-
-Internal profiles default to `not-authorized`. Return `external-research: proposed` and a precise gap. After the caller obtains approval, it may reinvoke the same profile with a complete `approved-research-boundary`; the reinvocation is limited to that gap. External results cite URLs and access dates and remain separate from repository evidence and synthesis.
-
-## Caller profile responsibilities
-
-### prd-facts
-
-Return `prd-product-surface-facts`, `prd-implementation-evidence`, `prd-technical-constraints`, and unanswered `prd-product-decisions`. Keep the three fact layers separate: `prd-product-surface-facts` describes what a user can currently see, operate, and perceive; `prd-implementation-evidence` records source, interface, model, call-chain, and test evidence; `prd-technical-constraints` records compatibility and cross-end change constraints. Do not infer preservation from current UI, enums, routes, APIs, or permissions, and do not promote an implementation capability into target product scope. `fp-prd-grill-me` owns interview classification and confirmation.
-
-### start-routing
-
-Return `start-active-stage`, advisory `start-route-assessment`, and verified `start-reusable-context`. Report candidate paths, but leave slug resolution and quick/full selection to `fp-start`. Downstream reuse includes objective, inspected scope, evidence, budget, relevant worktree state, uninspected areas, and separately labeled inference.
-
-### quick
-
-Return `quick-candidate-files`, `quick-reusable-patterns`, `quick-verification`, and advisory `quick-scope-assessment`. `fp-quick` owns final suitability, clarification, inline plan approval, implementation, and verification.
-
-## Stopping and handoff rules
-
-Stop when the objective is answered, a decision or research approval is needed, budget is exhausted, mutation would be required, or the user changes workflow. There is no durable mode or exit command.
-
-Handoffs recommend but never invoke another workflow:
-
-- more understanding: narrower `/fp-explore`;
-- product requirements: `/fp-prd`;
-- staged delivery: `/fp-start`;
-- small bounded implementation: `/fp-quick`;
-- internal uncertainty: return to the same caller.
-
-State the evidence, reason, and remaining user decision. Do not preload the destination, create artifacts, write a plan, or treat ambiguous continuation as permission.
+完成时仅建议后续路径，never invoke another workflow. 不预加载目标、不写交接文件、不把含糊的继续当作授权。

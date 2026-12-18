@@ -1,6 +1,6 @@
 # FeaturePilot 命令与技能参考
 
-FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Claude Code 使用 `/fp-*` 命令；Cursor 使用同名原生 skill；Codex 与 DeepSeek Harness 把这些名称当作工作流标签，并加载对应的 `fp:*` skill。
+FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Claude Code 使用 `/fp-*` 命令；Cursor 与 Antigravity 使用同名原生 skill；Codex 与 DeepSeek Harness 把这些名称当作工作流标签，并加载对应的 `fp:*` skill。
 
 命令文件是薄入口，真正的流程、门禁和恢复规则由 `skills/` 中的同名 skill 负责。本文帮助人选择入口，不替代运行时契约。
 
@@ -16,6 +16,7 @@ FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Clau
 | 从 PRD 或需求启动完整开发 | `fp-start` | 提案、设计、计划、执行、终审与归档主线 |
 | 快速完成一个小而明确的修改 | `fp-quick` | 跳过完整文档链，但保留探索、确认与验证 |
 | 提交代码，或审查后提交当前代码 | `fp-commit` | 检查规范、修复问题并提交；显式 auto 按用户选定的合并目标推送并创建未合并的 PR/MR |
+| 将版本分支合入另一分支，再同步到个人分支 | `fp-merge` | 按指定方向预演或执行本地合并，逐段核验结果 |
 | 根据 Figma 改造 UI | `fp-figma` | 设计映射、实现、视觉与能力证据 |
 | 从已确认设计准备开发评审 | `fp-design-review` | 独立可读的完整 review.md 评审文档 |
 | 审计或实施达梦、OceanBase 适配 | `fp-db-adapter` skill | 两阶段数据库适配方案、确认、实施与验证 |
@@ -38,6 +39,7 @@ FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Clau
 | `/fp-start <slug 或需求>` | `fp-start` | 执行从提案到归档的完整主线，或恢复中段产物 |
 | `/fp-quick <需求>` | `fp-quick` | 单一模块内的小功能、局部 bugfix、文案或状态微调 |
 | `/fp-commit [auto]` | `fp-commit` | 审查修复后提交；显式 auto 推送并向用户选定的合并目标创建 PR/MR，不自动合并 |
+| `/fp-merge <合并说明>` | `fp-merge` | 预演、执行或恢复本地分支合并。例如「只预演 release/old → release/next」或「把 release/old 合到 release/next，再合到 dev/topic」。默认不推送 |
 | `/fp-figma <Figma node URL>` | `fp-figma` | 从可信 Figma 节点实现或完善当前项目 UI |
 | `/fp-design-review <slug>` | `fp-design-review` | 从已确认设计生成或刷新开发设计评审入口 |
 | `/fp-coverage <目标>` | `fp-coverage` | 提升 line、branch、function、statement 或组合覆盖率 |
@@ -63,6 +65,10 @@ FeaturePilot 的公开入口按“你现在要解决什么问题”组织。Clau
 
 Cursor 的路径适配 rule 帮助把共享资源定位到实际插件根目录；它不替代 skill 的确认、执行和验证要求。安装与加载检查见 [Cursor 安装指南](../getting-started.md#cursor)。
 
+### Antigravity
+
+Antigravity 通过 `.antigravity-plugin/plugin.json` 直接发现共享 `skills/` 与 `rules/AGENTS.md`，可输入 `/fp-init`、`/fp-start` 等短名称或自然语言调用，也可发现 `fp-db-adapter` 等专项技能。`rules/AGENTS.md` 负责 `${CLAUDE_PLUGIN_ROOT}` 路径解析、>24,000 字节大文件 skill 完整读取以及子代理/浏览器映射。安装与核验见 [Antigravity 安装指南](../getting-started.md#antigravity)。
+
 ### 内部子技能
 
 以下 skill 通常由主流程按需加载，而不是用户直接选择：
@@ -87,9 +93,29 @@ Cursor 的路径适配 rule 帮助把共享资源定位到实际插件根目录�
 
 ## 专项流程
 
+### 本地分支合并
+
+例如「合并 `develop/3.9` 到当前分支」，默认三步：
+
+1. **检查现场**：核对两个本地分支、工作区和进行中的 Git 操作。
+2. **更新本地源分支**：从确定的远端抓取最新的 `develop/3.9`。本地只落后就更新，已同步就跳过，领先或分叉就停下，不覆盖独有提交。明确说「仅用本地」则不抓取。
+3. **执行普通合并**：把更新后的本地 `develop/3.9` 合入目标。Git 决定是否快进或创建合并提交。有冲突时解决能确定的取舍，再完成同一次合并。无法安全判断取舍或需扩大范围时，保留现场并请你确认。成功后留在目标分支。
+
+普通合并不主动跑测试、lint 或构建。项目强制检查和 Git 钩子仍生效。若还要先将目标更新到它的上游，请明确说明。
+
+`/fp-merge release/old → release/next → dev/topic` 逐段合入。第二段使用第一段核实后的本地提交，即使远端分支还没更新。
+
+- **只预演**不会写原仓库。需要刷新远端或模拟多段时，在获准的独立副本操作。没有条件完整预演时会说明哪些结果尚未验证。仅允许快进时，遇到分叉就停止后续推演。
+- **先不要提交**会保留待检查的合并现场。即使可以快进，也不直接移动目标分支。已经合入的内容不会重复合并。
+- **继续上次合并**先核对分支、父提交及你新增的改动，按实际进度继续解冲突、验证或交接。选择只解冲突时不会提交。
+
+本地合并不授权推送或平台合并。提交前检查见 [fp-commit 用户指南](../user_guide/fp-commit.md)。
+
 ### 提交与 PR/MR
 
 `fp-commit` 在入口一次性选择执行终点、推送目的地、PR/MR 目标与合并意向，再核对规范、审查修复并执行已选步骤。普通模式不重复询问已选项，最终合并仍需检查通过后的明确确认；显式 `auto` 创建 PR/MR 后停止。适用条件、规范沉淀与停止边界见 [fp-commit 用户指南](../user_guide/fp-commit.md)。
+
+选择创建 GitLab MR 时，先查同源开放请求。同目标复用；没有时默认在首次推送中使用 Git push options 创建，不要求 GitLab API。目标冲突、无法核实或创建失败时才询问处理方式。创建请求不等于合并，GitHub PR 流程不变。
 
 最终暂存内容有 Django 模型变更或新增 migration 时，`fp-commit` 调用 `fp-db-adapter`，分别审计达梦和 OceanBase。发现适配缺口时暂停提交，待用户确认完整方案后才实施适配。
 

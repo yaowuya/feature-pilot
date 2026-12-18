@@ -36,29 +36,15 @@ If it is missing:
 ## 强制执行契约
 
 从启动到结束必须遵守：
-- **显式加载子 skill**：在 Claude Code 中，每进入一个阶段都使用 Skill tool 和对应的完整名称（`fp:fp-propose`、`fp:fp-brainstorm`、`fp:fp-plan`、`fp:fp-execute`、`fp:fp-execute-sdd`、`fp:fp-quick`）加载 skill；不得通过搜索或直接读取消费者项目中的对应 `SKILL.md` 模拟调用。如果 Skill tool 不可用或调用失败，报告 FeaturePilot 插件可用性、权限或安装问题并停在当前门禁。只有明确的非 Claude Code 的 Codex/Markdown、Cursor fallback 才可用文件读取工具读取 FeaturePilot 分发源码内对应的 `skills/fp-*/SKILL.md`；不要只凭记忆执行。
+- **显式加载子 skill**：在 Claude Code 中，每进入一个阶段都使用 Skill tool 和对应的完整名称（`fp:fp-propose`、`fp:fp-brainstorm`、`fp:fp-plan`、`fp:fp-execute`、`fp:fp-execute-sdd`、`fp:fp-quick`）加载 skill；不得通过搜索或直接读取消费者项目中的对应 `SKILL.md` 模拟调用。如果 Skill tool 不可用或调用失败，报告 FeaturePilot 插件可用性、权限或安装问题并停在当前门禁。只有明确的非 Claude Code 的 Codex/Markdown、Cursor、Antigravity fallback 才可用文件读取工具读取 FeaturePilot 分发源码内对应的 `skills/fp-*/SKILL.md`；不要只凭记忆执行。
 - **阶段门禁**：阶段 1、2、3 完成后必须停下等待用户确认。Proposal/design 阶段还必须核验其 Decision Ledger 与 pre-write confirmation evidence；没有明确确认或台账证据，不得进入下一阶段。
 - **产物核验**：每个阶段完成后必须用工具检查目标文件确实存在，并向用户展示关键路径和摘要。
 - **范围纪律**：不得跳过 proposal/design/plan 直接实现；只有在“小需求分流”中判断适合 `fp-quick` 且用户明确确认后，才允许切换到 `fp-quick`。
-- **失败处理**：在 Claude Code 中，子 skill 不可用或调用失败时停在当前门禁并报告，不进入文件 fallback。索引或目标目录缺失时，先说明实际发现，再按下文对应的 artifact 规则处理。只有第一个契约明确限定的非 Claude Code 的 Codex/Markdown、Cursor 环境可读取 FeaturePilot 分发源码中的 skill 文件继续；不要假装已调用或已生成。
+- **失败处理**：在 Claude Code 中，子 skill 不可用或调用失败时停在当前门禁并报告，不进入文件 fallback。索引或目标目录缺失时，先说明实际发现，再按下文对应的 artifact 规则处理。只有第一个契约明确限定的非 Claude Code 的 Codex/Markdown、Cursor、Antigravity 环境可读取 FeaturePilot 分发源码中的 skill 文件继续；不要假装已调用或已生成。
 
 ### JIT `fp-eli5` handoff
 
-This is an explicit-only JIT path. 仅当用户显式要求解释当前 routing、stage artifact、checkpoint，或明确接受一次图解建议时，读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/eli5-handoff.md`，加载 `fp:fp-eli5`，并传入。Before invoking, replace every <...> metavariable with the current session's exact value; never send an unresolved metavariable.
-
-```markdown
-<!-- fp-eli5-handoff
-caller: fp-start
-topic: <exact current routing/stage artifact/checkpoint>
-active-slug: <caller-resolved slug or N/A>
-pending-gate: <exact quick/full, proposal, design, plan, or SDD-mode gate>
-allowed-sources:
-  - <current argument, current canonical artifacts, and already-verified ledger/checkpoint evidence and summary>
-return-to: <fp-start + same stage gate>
--->
-```
-
-图解不得替代 quick/full 选择、proposal/design/plan post-write confirmation、resume evidence 或 SDD continuation mode，不得加载下一阶段。返回后保持 stage 和 gate 不变，重新呈现完全相同的 `pending-gate` 并等待用户显式答复。
+仅在用户针对当前分流、阶段产物或检查点明确要求“讲简单点”、画图解释或接受一次图解建议时（explicit-only JIT），读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-start/eli5.md`。解释后仍等待原问题的明确答复。
 
 ## Shared canonical artifact resolution
 
@@ -74,28 +60,18 @@ Resume and post-write checks record resolved mode, entry, ordered fragments, tas
 - 不要生成项目索引；读取 `fp-docs/settings/` 中与当前阶段相关的客户配置，并以当前代码作为最终实现事实来源。
 - 不要读取历史 `fp-docs/changes/` 或 `fp-docs/archive/` 作为实现背景或设计依据。
 - 只允许读取当前 slug 的 resolved logical PRD content、resolved logical proposal content、适用设计和任务 logical content；每项都通过 small file OR split index/fragments 解析后作为本次流程阶段产物。
-- 如果需要了解现有实现，必须用 `rg` / `rg --files` 定位真实代码、测试、路由、模型、组件和 API。
+- 需要核实实现时遵循 workspace 的 CodeGraph 路由和当前探查预算，用当前源码、测试及命令输出核对相关事实。
+- 已确认 PRD 按清单顺序完整传给提案阶段，已确认的需求不重问。
 
 ---
 
-## Artifact model
+## Resume boundary
 
-FeaturePilot uses an OpenSpec-inspired artifact graph, optimized for low-cost AI development:
-
-```text
-prd → proposal → design → tasks → execute → review → archive
-```
-
-Dependencies are enablers, not busywork:
-
-- If `/fp-prd` already produced resolved logical PRD content in small or split form, reuse its complete manifest-ordered content instead of re-asking requirements.
-- If a change is small and the user confirms `fp-quick`, avoid the full document chain.
-
----
+非空输入指向中断的流程、用户要继续当前变更或发现已有阶段进度时，在重新分流或加载任何阶段前读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-start/resume.md`。核验当前 slug 和本次会话的确认证据，恢复到最早未完成的门禁。只有 PRD、尚未进入提案的请求按下方正常分流。仅有文件或进度记录不能证明批准。若需重新进入阶段 1，复用仍有效的探查结果，只补缺口。
 
 ## Shared start-routing exploration
 
-完成非空输入和 init 可用性检查后，在阶段 1 前使用当前运行时原生技能机制加载一次 `fp:fp-explore`，然后向其 `start-routing` profile 提供下方结构化块。加载顺序如下：如果运行时提供可调用的 `Skill` tool，按共享 workspace 契约的名称映射调用 `fp:fp-explore`（Cursor 使用 `fp-explore`）；否则，使用运行时的 `available skills` 元数据提供的对应 `SKILL.md` 入口，或 Cursor 已确认插件根下的 `skills/fp-explore/SKILL.md`，读取已安装的 FeaturePilot 分发目录中的完整技能说明并严格执行。只有两种机制都无法解析或读取 `fp:fp-explore` 时，才报告插件可用性或安装失败，并在阶段 1 前停止。不得搜索消费者项目来寻找回退，也不得直接读取消费者项目中的 `skills/fp-explore/SKILL.md`。`fp-start` 仍负责 canonical artifact 解析、最终 active slug、quick/full 选择以及所有阶段门禁。
+非空输入和初始化检查后、阶段 1 前，按 workspace 的 `fp-explore loader` 使用下方 `start-routing` 块调用一次 `fp:fp-explore`。此处只解析证据。当前 slug、产物解析、分流和阶段确认仍由 `fp-start` 负责。
 
 <!-- fp-explore-invoke
 profile: start-routing
@@ -116,9 +92,15 @@ external-research: not-authorized
 approved-research-boundary:
 -->
 
-Consume `start-active-stage`, advisory `start-route-assessment`, and `start-reusable-context`. `fp-explore` may report exact paths and candidate matches but never generates or normalizes the slug. When evidence supports `quick`, explain why and wait for an explicit user choice between `fp-quick` and the full `fp-start` flow. Only after the user chooses quick may `fp-start` load `fp-quick`; otherwise continue to phase 1.
+### Quick handoff
 
-For the full flow, pass `start-reusable-context` to `fp-propose` together with the exploration objective, inspected scope, evidence paths/lines, budget state, relevant observed worktree state, uninspected areas, and separately labeled inferences. When the request resolves to existing PRD content, pass the complete resolved logical PRD content in manifest order. `fp-propose` preserves the resolved proposal form when revising one, or selects small file OR split index/fragments before writing; downstream phases consume the complete resolved logical proposal content. Exploration does not advance a stage and does not count as proposal confirmation.
+依据 `start-active-stage` 和分流建议 `start-route-assessment`（advisory）判断。适合小改动时说明理由，等待用户明确选择 Quick 或完整流程（explicit user choice）。只有选定 `fp-quick` 后才加载它，并将 `start-reusable-context` 限定在本次 Quick 允许的范围内。
+
+传递目标、已查范围、工作区状态、预算和未查项，给已核实的事实附上对应的源码及测试位置。单独标记推断，不传变更文档或历史。转交后由 Quick 判断适用性并等待内联计划批准，不再进入提案阶段。
+
+### Full workflow handoff
+
+完整流程将 `start-reusable-context` 及其证据交给 `fp-propose`，只补查缺口。已有 PRD 时按 manifest order 传递完整的 resolved logical PRD content。`fp-propose` preserves the resolved proposal form when revising one. 下游按同一规则读取完整的 resolved logical proposal content。探查不替代提案确认。
 
 ---
 
@@ -164,19 +146,6 @@ For the full flow, pass `start-reusable-context` to `fp-propose` together with t
 
 等待用户确认设计后，输出 `✅ 设计确认，进入计划阶段`，然后才进入阶段 3。
 
-### Resume boundary
-
-会话中断或用户说“继续”时，以当前 slug 的实际产物和已明确完成的门禁恢复，不重新启动整段设计：
-
-- 先解析 proposal 的 Handoff Decision Ledger 和 Pre-write Confirmation Evidence。缺少任一记录、来源/确认凭据，出现 `needs-user-confirmation`，或遗留 `placeholder`、`TBD`、`TODO`、`unknown`、generic `user answer`、bare `ID: user answer` / sample authorization，都是 missing or unresolved pre-write confirmation evidence；must not assume the gate completed，也不得仅因文件存在而跳到写后确认。proposal 证据缺失时，return to the owning phase `fp-propose`，只展示并补齐缺失的 `P-NNN` 行与写入授权。
-- proposal 的终态台账只证明写入前门禁，**不能**证明 `proposal post-write artifact confirmation`。若当前会话无法证明用户已经确认该 proposal，先展示 proposal 摘要并恢复阶段 1 的写入后产物确认；在这项确认完成前，不得判定或启动 design 状态。
-- 只有 proposal 写入后确认完成，才检查 design：如果当前会话已能证明所有 `D-NNN` 的逐项确认与 separate write authorization 已完成、但设计文件尚未创建（`design-prewrite-proven-in-session`），恢复同一次 `fp-brainstorm` 的第五步，使用已确认内容直接读取模板、写文件并核验；不得重新探索、问答、起草或另建 finalization workflow。
-- 否则，若没有 `design/00-index.md`、任一 end entrypoint 或 partial design path，标记为 `design-not-started`，加载 `fp-brainstorm` 开始阶段 2；不得把 design 尚未开始当作缺失设计证据。
-- 若发现任何 design 路径，则先解析 canonical form。dual form、historical path、partial conversion、缺少 index/fragment，或 actual-end detailed owner 缺少/存在未终态 Decision Ledger 或 Pre-write Confirmation Evidence、owner 合并后不再是 globally unique D-NNN sequence、`Covered IDs` 与 owner 台账不一致，都是 design recovery：return to the owning phase `fp-brainstorm`，只补齐指定 `D-NNN` 行与写入授权。对旧产物要明确说明是 recovery confirmation，不得伪称为历史写入前确认。
-- 适用的 canonical-first resolved design 已存在且其 pre-write confirmation evidence 完整：只核验 entry/index/ordered fragments、台账终态、展示摘要并恢复写入后产物确认；除非用户明确要求修改，不得重跑 `fp-brainstorm`。
-- 无法从当前会话确定某个 decision ID 是否已确认：明确说明缺少哪个门禁，只补问该 ID，不得假设完成或重新做全流程。
-- 恢复判断只读取当前 slug 的 resolved logical PRD/proposal content、适用设计 logical content 和当前会话中的明确确认，不读取历史 change/archive，也不创建新的 slug。
-
 ### Bookkeeping failure
 
 Task/Todo 更新、进度展示或其他编排记账失败不代表阶段产物失败，也不是重新执行架构工作的依据。报告该失败后，仍以文件存在性和用户明确确认作为唯一阶段事实；不得因记账失败启动摘要、设计收尾、重写或验证 Workflow。若目标文件写入或核验本身失败，则停在当前阶段并报告，禁止进入计划阶段。
@@ -208,18 +177,15 @@ Task/Todo 更新、进度展示或其他编排记账失败不代表阶段产物�
 
 ### Default execution path
 
+For a new execution, follow the rules below. 续办时按 Resume boundary 核对已批准的执行方式，不能用默认值覆盖原选择。
+
 Load `fp-execute` by default after the plan is confirmed. Execute the approved task-owner files directly in the current context with `automationMode=full`; use `automationMode=semi` only when the user explicitly requests per-task confirmation. Do not stop for a direct-versus-SDD choice and do not infer SDD from task count, complexity, module span, or risk.
 
 Only use `fp-execute-sdd` when the user explicitly requests it, asks for SDD, or asks for per-task fresh implementer/reviewer isolation. If the user asks to compare the modes without selecting one, explain the difference and continue only after the user chooses; otherwise the confirmed plan proceeds through `fp-execute`.
 
 ### SDD continuation mode gate
 
-Ask this gate only after the user explicitly requests SDD. Explain what each option does, when it pauses, and when to use it, then wait for one explicit choice:
-
-1. **Step-confirmation SDD** — Complete one task through implementation, review/fix, checkbox reconciliation, and ledger update; report its evidence and wait for explicit user confirmation before dispatching the next task. Choose this when the user wants to inspect each increment or control every task/commit boundary.
-2. **Automatic-continuation SDD** — Run the same complete per-task SDD quality cycle, but after a task passes review or reaches attempt 3 with only non-blocking review debt, immediately continue to the next eligible task without asking. Per-task reports are progress updates, not return points. Continue through all tasks and final review; pause only for a genuine blocker, unresolved user decision, plan conflict, blocked implementation, or when a main-flow blocker remains after review attempt 3. Choose this for unattended execution without giving up SDD review rigor.
-
-Pass the exact selected continuation mode (`step-confirmation` or `automatic-continuation`) to `fp-execute-sdd`. Do not display this second gate for direct task execution.
+Ask this gate only after the user explicitly requests SDD. 此时读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-start/sdd.md`，等待明确选择后再将所选模式传给 `fp-execute-sdd`。默认直接执行不加载此文件。
 
 执行要求：
 - 先读取已确认的任务文件，不得凭阶段 3 的聊天摘要执行。
@@ -241,4 +207,4 @@ Direct execution does not own a final review scope; load `fp-final-review` once 
 - 未覆盖风险
 - 是否建议运行 `/fp-archive`
 
-**现在开始：** 根据用户提供的功能描述启动阶段 1。
+新请求从输入检查和分流开始，续办请求先走 Resume boundary。
