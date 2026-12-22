@@ -40,7 +40,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 门禁证据全部有效后：
 
 - 合并统计 Decision Ledger（共 N 项、阻塞 N / 非阻塞 N、全部终态），不复制台账行。
-- 通读 canonical design 正文，提取业务和技术主线、核心对象、数据模型、状态与并发、API 与权限、前端方案、风险、迁移、发布、验证，以及正文已引用的现有代码路径。
+- 通读 canonical design 正文，提取评审核心素材：业务和技术主线、整体架构图（ASCII / Mermaid）与核心调用链、核心对象与职责、数据模型（变更前后对照、模型代码或完整字段表、物理存储与关键取舍、唯一性/软删除及索引映射）、完整接口清单与跨端/宿主公共接口签名、状态流转与并发规则、前端方案（菜单/路由/页面交互/组件复用/关键 Visual Checks）、风险、迁移、发布、验证，以及正文已引用的现有代码路径。
 - 全部素材只来自已落盘、已确认的 canonical design，不得编造设计事实。
 
 ### 第三步：设计充分性检查
@@ -56,7 +56,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 - 设计代码草图是否包含共享契约要求的 docstring/必要注释，验证安排是否覆盖简化边界和实现时的注释自审；
 - 核心对象的职责、非职责、协作关系和 design 锚点；
 - 状态入口、并发控制、执行顺序、失败恢复和可观察结果；
-- 接口资源与标识、权限、新旧入口的兼容或隔离边界；
+- 接口资源与标识、权限、新旧入口的兼容或隔离边界，以及可供评审的具体接口清单或公共方法签名（不得仅用一句抽象概括代替契约）；
 - 前端页面、组件、状态、路由、视觉来源和可执行 Visual Checks；
 - 具体失败场景与影响，以及已确认的迁移、发布、回滚、监控和验证安排。
 
@@ -83,9 +83,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 【立即用工具执行】设计充分性检查通过后，读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md`，再读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-design-review/review-template.md`，生成 change 根唯一的 small-form `review.md`。
 
-按模板写入 `fp-docs/changes/<slug>/review.md`，覆盖全部实际端。生成独立可读的完整评审文档，将决策统计、评审关注点、建议评审顺序和建议抽查路径组织进完整主线；不得复制台账行或机械复制叙述性设计正文。只有 review template 授权的模型代码或完整字段定义表可以从 canonical design 精确摘录一种，不得重复字段事实或编造设计事实。
+按模板写入 `fp-docs/changes/<slug>/review.md`，覆盖全部实际端。生成独立可读的完整评审文档，让研发经理和研发工程师无需反复跳转设计原文即可直接评审核心方案，将决策统计、评审关注点、建议评审顺序和建议抽查路径组织进完整主线；不得复制台账行或机械复制叙述性设计正文。面向人工审阅的高可读性结构化内容应从 canonical design 精确投影，包括：整体架构图（ASCII / Mermaid）与核心调用链、模型代码或完整字段定义表可以从 canonical design 精确摘录一种、完整接口清单与公共接口签名表、状态流转表与关键并发规则，以及适用时的前端菜单/路由与核心交互表；不得重复字段事实、编造设计事实，或把这些核心契约退化成仅指向设计原文的空泛元指引。
 
 `数据模型变更前后对照` 提炼本次变化，保留已确认的两侧状态和正文锚点。`review.md` 不展示 SQL 草案；评审者可沿设计依据查看后端详细设计中的 SQL。
+
+当双端大型设计使 `review.md` 逼近 500 lines / 30,000 characters 上限时，优先完整保留整体架构图与调用链、数据模型变更对照与模型代码/字段表、完整接口清单与公共接口签名、状态流转与主要风险验证；优先精简或链接化抽查行号、冗长背景叙述和重叠元说明。去重与链接后仍超限时阻塞，不截断输出。
 
 生成成功后报告实际 `review.md` 路径，并展示评审结论、业务和技术主线、主要风险与建议评审顺序。单独触发时在此结束；`fp-start` 调用时返回其写入后设计确认步骤。
 
@@ -93,4 +95,4 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 - 本 skill 是只读 canonical-design Consumer，不是 second design finalizer：不得重新扫描代码库，不得重推导决策，不得修改设计文件或 Decision Ledger，不得改变台账状态或推进任何阶段；`fp-start` 调用后继续其设计确认流程。
 - 幂等刷新只在设计充分性检查通过后成立：重复运行可按当前 canonical design 重新生成并覆盖唯一 `review.md`。设计充分性检查失败时必须保留任何已有 `review.md`，不得写入或覆盖部分评审。
-- 若发现 `review.md` 复制台账行、机械复制设计正文、展示 SQL 草案、遗漏适用的数据模型变更前后对照、残留 `<...>` 占位符、产生第二个设计入口，或超出 500 lines / 30,000 characters，则不得交付；在不修改设计事实的前提下重新生成。若根因是 canonical design 信息不足，按缺失清单返回 `fp-brainstorm` 定点修订并重新确认。
+- 若发现 `review.md` 复制台账行、机械复制设计正文、展示 SQL 草案、把适用的整体架构图/完整接口清单/状态流转退化成空泛跳转提纲、遗漏适用的数据模型变更前后对照、残留 `<...>` 占位符、产生第二个设计入口，或超出 500 lines / 30,000 characters，则不得交付；在不修改设计事实的前提下重新生成。若根因是 canonical design 信息不足，按缺失清单返回 `fp-brainstorm` 定点修订并重新确认。

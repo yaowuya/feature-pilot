@@ -267,6 +267,7 @@ function Assert-DocumentStyleRuleLayers([string]$text, [string]$surface) {
         '中文与英文或技术标识符之间保留一个半角空格。'
         '中文句子使用全角标点；完整英文句子使用半角标点。'
         '数值、单位、百分比和范围写法在同一 logical artifact 内保持一致。'
+        '架构图（ASCII / Mermaid）、目录树、调用链或执行流图、接口清单表、状态流转表和关键请求/调用示例属于高可读性结构化载体；写作润色或文档整理时应原样保留，不得为压缩字数将其改写成大段纯文字。'
         '同一事实不得在正文、表格、列表和代码块中重复描述。'
         '引用第三方文字、图片或规范时标明来源。'
     ) "$surface required rules"
@@ -397,6 +398,8 @@ $numericRuleRemoved = Replace-Required $contract '数值、单位、百分比和
 Assert-Condition (-not (Test-DocumentStyleRuleLayers $numericRuleRemoved)) 'mutation survived: numeric and unit style may drift'
 $duplicationAllowed = Replace-Required $contract '同一事实不得在正文、表格、列表和代码块中重复描述。' '同一事实可以在不同载体重复描述。' 'the carrier-separation rule'
 Assert-Condition (-not (Test-DocumentStyleRuleLayers $duplicationAllowed)) 'mutation survived: carriers may duplicate one fact'
+$flattenDiagramsAllowed = Replace-Required $contract '架构图（ASCII / Mermaid）、目录树、调用链或执行流图、接口清单表、状态流转表和关键请求/调用示例属于高可读性结构化载体；写作润色或文档整理时应原样保留，不得为压缩字数将其改写成大段纯文字。' '图表和清单表可以改写成纯文字。' 'the high-readability carrier preservation rule'
+Assert-Condition (-not (Test-DocumentStyleRuleLayers $flattenDiagramsAllowed)) 'mutation survived: diagrams and tables may be flattened into prose'
 $exceptionDeleted = Replace-Required $contract '用户原文、错误消息和需要精确引用的第三方内容' '普通叙述内容' 'the user/error/exact-quote exception'
 Assert-Condition (-not (Test-DocumentStyleRuleLayers $exceptionDeleted)) 'mutation survived: exact user and error text may be rewritten'
 $codeExceptionCopied = Replace-Required $contract '### 读者与结构' "### 读者与结构`n`n- 代码、命令、路径、URL、哈希和 API 字段必须改写。" 'the required-rules heading'
@@ -529,22 +532,31 @@ Assert-Condition ($startCommandLineCount -le 20) "fp-start command exceeds 20 li
 $brainstormSkill = Read-Utf8 'skills\fp-brainstorm\SKILL.md'
 $designTemplate = Read-Utf8 'skills\fp-brainstorm\design-template.md'
 $brainstormTemplatePath = '${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md'
-$brainstormLoadContract = '读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md`，再读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md`'
-Assert-Condition ($brainstormSkill.Contains($brainstormLoadContract)) 'fp-brainstorm does not load document style before its template'
+$brainstormStage4Heading = '### 第四步：展示与分离技术设计 (前后端分离)'
+$brainstormStage4Start = $brainstormSkill.IndexOf($brainstormStage4Heading, [System.StringComparison]::Ordinal)
+Assert-Condition ($brainstormStage4Start -ge 0) 'fp-brainstorm is missing the design presentation stage'
+Assert-Condition (-not $brainstormSkill.Substring(0, $brainstormStage4Start).Contains($brainstormTemplatePath)) 'fp-brainstorm preloads design-template.md during Socratic Q&A'
 $brainstormStage5Heading = '### 第五步：写入设计文件'
 $brainstormStage5Start = $brainstormSkill.IndexOf($brainstormStage5Heading, [System.StringComparison]::Ordinal)
-Assert-Condition ($brainstormStage5Start -ge 0) 'fp-brainstorm is missing the design write stage'
+Assert-Condition ($brainstormStage5Start -gt $brainstormStage4Start) 'fp-brainstorm is missing the design write stage after stage 4'
 Assert-Condition (-not $brainstormSkill.Substring(0, $brainstormStage5Start).Contains($sharedStylePath)) 'fp-brainstorm positively loads document style before the design write stage'
+$brainstormStage4 = $brainstormSkill.Substring($brainstormStage4Start, $brainstormStage5Start - $brainstormStage4Start)
+Assert-OrderedAnchors $brainstormStage4 @(
+    '进入逐节展示前'
+    $brainstormTemplatePath
+    '所见即所落'
+) 'fp-brainstorm stage-4 template alignment order'
 $brainstormStage5 = Get-MarkdownSection $brainstormSkill $brainstormStage5Heading 'fp-brainstorm'
 Assert-OrderedAnchors $brainstormStage5 @(
     '每个 design-required decision ID 都是'
     'separate write authorization'
     $sharedStylePath
-    $brainstormTemplatePath
+    '组装落盘'
 ) 'fp-brainstorm stage-5 gate/load order'
 Assert-Anchors $designTemplate @(
     '## Document readability self-review'
-    '先给出架构主线和已确认决策'
+    '先给出架构主线和核心技术方案（正文前置）'
+    '审计元数据后置'
     '数据模型的字段定义只由模型代码或完整字段表之一拥有'
     '物理映射、字段/存储取舍、查询/索引映射不重复字段事实'
     '按 fragment manifest 顺序检查完整 logical design'

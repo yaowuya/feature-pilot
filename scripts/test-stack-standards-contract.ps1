@@ -111,6 +111,51 @@ Assert-Anchors $common @('规范符合性', '代码缺陷', 'git diff --cached',
 Assert-Anchors $django @('Pydantic v1', 'Pydantic v2', 'ForeignKey', 'choices', 'transaction.on_commit', 'IntegrityError', '历史模型', 'engineering-quality.md') 'Django rules'
 Assert-Anchors $vue @('Vue 2.6', 'Vue 2.7', 'Vue 3', '<script setup>', 'Vuex', 'Pinia', 'finally', 'token', 'Vue.set', '未验证') 'Vue rules'
 
+function Replace-Required([string]$text, [string]$oldValue, [string]$newValue, [string]$description) {
+    $index = $text.IndexOf($oldValue, [System.StringComparison]::Ordinal)
+    Assert-Condition ($index -ge 0) "mutation fixture cannot find $description"
+    return $text.Substring(0, $index) + $newValue + $text.Substring($index + $oldValue.Length)
+}
+
+function Assert-DjangoOrmExplicitnessContract([string]$text, [string]$surface) {
+    Assert-Anchors $text @(
+        '禁止把模型 `Meta.ordering` 当作业务排序契约或替代查询侧显式排序'
+        'Meta.get_latest_by'
+        '不得依赖数据库自然扫描顺序、当前索引顺序或模型隐式 `Meta.ordering`'
+        '确定性唯一兜底键'
+        '禁止让模型隐式 `Meta.ordering` 悄然进入 `GROUP BY`'
+        'Prefetch(..., queryset=...)'
+        '`filter(id__in=...)` 与 `in_bulk()` 不保证按输入列表顺序返回'
+        '调用方与测试不得对无序查询隐式断言固定顺序'
+        '批量锁多行时显式按确定性唯一键（通常 `order_by("id")`）加锁'
+        '索引新增、删除或调优时，核查受影响查询是否显式指定确定性排序且无隐式顺序依赖'
+        'tie-breaker'
+    ) $surface
+}
+
+function Test-DjangoOrmExplicitnessContract([string]$text) {
+    try {
+        Assert-DjangoOrmExplicitnessContract $text 'Django ORM fixture'
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+Assert-DjangoOrmExplicitnessContract $django 'Django ORM explicitness rules'
+
+foreach ($ormMutation in @(
+    @{ Name = 'implicit index/natural scan order may be relied on'; Old = '不得依赖数据库自然扫描顺序、当前索引顺序或模型隐式 `Meta.ordering`'; New = '可依赖数据库默认扫描或索引顺序' }
+    @{ Name = 'non-unique sort keys may omit tie-breaker'; Old = '确定性唯一兜底键'; New = '可选辅助排序字段' }
+    @{ Name = 'values().annotate() may inherit Meta.ordering into GROUP BY'; Old = '禁止让模型隐式 `Meta.ordering` 悄然进入 `GROUP BY`'; New = '可由模型 `Meta.ordering` 决定 `GROUP BY`' }
+    @{ Name = 'Meta.ordering may substitute for explicit query ordering'; Old = '禁止把模型 `Meta.ordering` 当作业务排序契约或替代查询侧显式排序'; New = '推荐用模型 `Meta.ordering` 替代查询侧显式排序' }
+    @{ Name = 'id__in / in_bulk may be assumed ordered'; Old = '`filter(id__in=...)` 与 `in_bulk()` 不保证按输入列表顺序返回'; New = '`filter(id__in=...)` 默认按输入列表顺序返回' }
+    @{ Name = 'index tuning may skip deterministic ordering verification'; Old = '索引新增、删除或调优时，核查受影响查询是否显式指定确定性排序且无隐式顺序依赖'; New = '索引调优无需核查查询排序' }
+)) {
+    $mutatedDjango = Replace-Required $django $ormMutation.Old $ormMutation.New $ormMutation.Name
+    Assert-Condition (-not (Test-DjangoOrmExplicitnessContract $mutatedDjango)) "mutation survived: $($ormMutation.Name)"
+}
+
 $brief = Read-Utf8 'skills/fp-execute-sdd/task-brief-template.md'
 $package = Read-Utf8 'skills/fp-execute-sdd/review-package-template.md'
 foreach ($surface in @(@{ Name = 'task brief'; Text = $brief }, @{ Name = 'review package'; Text = $package })) {

@@ -1,6 +1,6 @@
 # Technical Design Output Template
 
-Read this file only after every design-required Decision Ledger row is terminal, the user has confirmed each required decision ID, and the user separately authorizes writing the selected approach, reviewed sections, form, exact paths, and any conversion/removal.
+Read this file when entering Step 4 section-by-section presentation (after Step 2–3 core architecture decisions converge) so the user reviews the exact target structure; do not preload during Step 2–3 Socratic Q&A. Writing any design file to disk still requires every design-required Decision Ledger row to be terminal, all sections and revisions confirmed, and separate write authorization.
 
 Apply the artifact-layout contract already loaded by `fp-brainstorm` as the normative layout contract. Use only sections relevant to the actual backend/frontend scope, and select each end's mutually exclusive form before writing:
 
@@ -29,56 +29,11 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 ```markdown
 # <功能描述> — 技术方案设计
 
-## 第一部分：架构决策
-
-### Decision Ledger
-
-| ID | Decision | Source | Blocking | Status | Evidence / explicit confirmation |
-| --- | --- | --- | --- | --- | --- |
-| D-001 | <架构、接口、数据、安全或视觉决策> | `proposal.md#...` / `<path:line>` / user answer | yes | `user-confirmed` | confirmation record or code evidence |
-
-### 决策 1：[主题]
-- **ID**：`D-001`
-- **选择**：[用户确认的选择]
-- **理由**：[依据]
-- **来源**：[proposal 台账 / PRD / 当前代码 / 本轮用户回答]
-- **状态**：[终态状态]
-- **是否阻塞**：[是 / 否]
-
-（涉及新增复杂度时，在“理由”中说明最简单可行方案为何不足，并给出当前需求、实际变体或性能约束的证据；遵循 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engineering-quality.md`，不以未来可能复用代替必要性依据。）
-
-### 决策 2：[主题]
-- **选择**：[用户确认的选择]
-- **理由**：[依据]
-
-### Pre-write Confirmation Evidence
-
-- Covered IDs: `D-001`
-- Outstanding blocking decisions: `none`
-- Explicit user authorization to write: <本次确认消息或等价明确授权>
-
-## 第二部分：技术方案详述
-
-### 设计范围适用性
-
-| 评审范围 | 要求 | Canonical owner section | 证据或不适用理由 |
-| --- | --- | --- | --- |
-| 架构主线 | 必填 | `#架构主线` | <proposal、代码或用户确认> |
-| 核心对象与职责 | 必填 | `#核心对象与职责` | <对象/模块边界证据> |
-| 数据模型 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
-| 状态、并发与执行流程 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
-| 接口、权限与兼容边界 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
-| 前端方案 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
-| 风险、迁移、发布、回滚与监控 | 必填 | `#风险迁移发布回滚与监控` | <具体风险，或有证据的无风险结论> |
-| 验证方案 | 必填 | `#验证方案` | <可执行验证依据> |
-
-每个 actual-end 的 detailed owner 都维护自己的适用性 inventory。必填范围必须有 canonical owner 和证据；条件适用范围只有标记为适用时才需要 owner section。条件范围不适用时，owner 写 `N/A`，由 inventory 行持有证据化理由，并省略对应正文。缺少 inventory、必填 owner、适用条件范围的 owner，或证据化不适用理由时，设计不完整。
+## 第一部分：技术方案详述
 
 ### 架构主线
 
-（按触发、处理、状态变化、结果和失败收束说明端内主线，并链接跨端 owner；不得只列文件。）
-
-（先说明满足当前验收的最简单可行方案及复用的代码、框架能力；新增抽象、层、组件、依赖、缓存、异步或配置的必要性由相应决策 owner 持有，此处只链接。简化不得削减当前验收、安全、权限隔离或数据一致性。按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/ub-mode.md` Design 分支：先写数据形状和最小可工作方案，再写从一开始就会采用的结构，并拆成可核验单元。）
+（首段概括端内定位与跨端边界，随后直接给出**整体架构图（ASCII / Mermaid）**与**核心调用链/数据流表**（触发 → 处理路径 → 可观察终态），再按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/ub-mode.md` Design 分支说明数据形状、满足当前验收的最简单可行方案及复用的代码/框架能力，以及从一开始就会采用的结构和可核验交付单元。新增抽象、层、组件、依赖、缓存、异步或配置的必要性由相应决策 owner 持有，此处只链接。简化不得削减当前验收、安全、权限隔离或数据一致性。整体架构图和核心调用链是一等表达载体，落盘时不得压缩成大段纯文字。）
 
 ### 核心对象与职责
 
@@ -90,7 +45,7 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 
 ### 后端模块设计
 
-（新建/修改目录与文件职责；仅后端范围。）
+（新建/修改目录结构树（ASCII 树）与文件职责表；仅后端范围。保留结构化目录树，不得省略为纯散文。）
 
 ### 数据模型
 
@@ -104,7 +59,7 @@ Keep `design/00-index.md` metadata-only and use this exact end-map section/table
 | --- | --- | --- | --- | --- | --- |
 | <实际表名或存储位置> | <表、字段、索引、约束、模型逻辑或元数据> | <新增/修改/删除> | <现状；新增时写不存在> | <目标；删除时写移除> | <`path:line` 或决策编号> |
 
-关系型表结构变化时，每项物理变更对应 SQL 草案。用 `sql` 代码块直接展示对应语句，注明目标数据库、方言和影响语法的版本或兼容模式。已确认支持多个库时逐库展示。
+关系型表结构变化时，每项物理变更对应 SQL 草案。用 `sql` 代码块直接展示对应语句，注明目标数据库、方言和影响语法的版本或兼容模式。已确认支持多个库时必须覆盖全部目标库：DDL 语法完全一致的数据库合并展示 1 份共用 SQL，并在方言基线表或标题中列明全部适用库及版本；存在方言或字段类型差异的数据库单独展示独立 SQL 块。
 
 目标数据库及方言：<依据当前项目确认的数据库、版本或兼容模式>
 
@@ -164,23 +119,23 @@ SQL 只供评审，不得执行，也不得标为实库已验证。
 
 #### 技术栈专项结论
 
-（仅记录适用技术栈的专项结论及证据。Django 模型按需覆盖公共 Model/manager/mixin、继承物理表、`verbose_name`、`choices` migration state、字段存储方式、联合索引左前缀和软删除唯一性；非 Django 项目记录对应 ORM/schema 结论，不生成 Django 占位内容。）
-
-### 状态、并发与执行流程
-
-（说明状态入口、状态机、并发控制、执行顺序、异步或外部调用、失败恢复和可观察结果。）
+（仅记录适用技术栈的专项结论及证据。Django 模型按需覆盖公共 Model/manager/mixin、继承物理表、`verbose_name`、`choices` migration state、字段存储方式、联合索引左前缀、`Meta.ordering` 与显式确定性排序边界和软删除唯一性；非 Django 项目记录对应 ORM/schema 结论，不生成 Django 占位内容。）
 
 ### 接口、权限与兼容边界
 
-（说明路由、方法、请求/响应、错误、资源标识、权限，以及新旧入口的兼容或隔离边界。）
+（以**完整接口清单表**列出全部新增/变更的 HTTP/RPC 路由与跨端/宿主公共接口方法：方法/路径或签名、核心输入、成功响应与限制、权限与新旧入口隔离边界；关键并发控制字段流转矩阵、响应封装/错误边界和典型请求/调用示例（如适用）一并保留，不用抽象概括代替具体契约。）
+
+### 状态、并发与执行流程
+
+（使用**状态流转表**说明允许原状态、成功/失败终态和并发字段变化，并配合**关键执行链路图（ASCII / Mermaid）**与并发边界矩阵说明执行顺序、异步或外部调用保护、失败恢复和可观察结果。）
 
 ### 前端设计（仅 UI 范围）
 
 #### 页面/视图
-（页面路径、入口和导航。）
+（菜单结构树、页面路径、入口和导航。）
 
 #### 组件
-（复用/新建组件与布局层级。）
+（复用/新建组件与布局层级，保留关键交互态或失败反馈布局示意。）
 
 #### Frontend Reuse Decisions（仅适用范围）
 （按已加载的 frontend-reuse-contract.md 在此保留能力、参考实现/调用、复用决定、缺口和验证方式的唯一详细表；计划只引用。新模块目录与文件职责的确认留到 Plan 阶段，不新增独立审批文件。）
@@ -192,13 +147,13 @@ SQL 只供评审，不得执行，也不得标为实库已验证。
 （按 ui-e2e-contract.md 的 Business Workflow Closure 在此持有唯一流程定义：Workflow ID、来源/终态、真实角色与独立会话，以及 setup/action/verify/cleanup 的有序阶段、资源交接和预期结果。不同终态分别覆盖；Task ID + Case ID 在 Plan 阶段绑定，计划和后端设计只引用此 owner，不复制流程表。）
 
 #### API 模块
-（现有客户端封装位置和契约。）
+（现有客户端封装位置、请求/响应映射与契约。）
 
 #### 路由
-（路由与权限守卫。）
+（完整路由表与权限守卫。）
 
 #### 状态管理
-（沿用当前项目的 store/composable/hook/context 或局部状态。）
+（沿用当前项目的 store/composable/hook/context 或局部状态，标明数据位置与生命周期。）
 
 ### 风险、迁移、发布、回滚与监控
 
@@ -215,6 +170,50 @@ SQL 只供评审，不得执行，也不得标为实库已验证。
 | <验证> | <可执行命令/人工步骤> | <可观察结果> | <章节/决策> | <本节或引用> |
 
 （覆盖当前验收和已确认简化边界，并安排实现时的注释自审；注释与实现同步完成，不拆成事后补注释任务。验证描述调用方可见的结果，并写明实现前应当失败的测试。）
+
+## 第二部分：架构决策与确认记录
+
+### 设计范围适用性
+
+| 评审范围 | 要求 | Canonical owner section | 证据或不适用理由 |
+| --- | --- | --- | --- |
+| 架构主线 | 必填 | `#架构主线` | <proposal、代码或用户确认> |
+| 核心对象与职责 | 必填 | `#核心对象与职责` | <对象/模块边界证据> |
+| 数据模型 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
+| 状态、并发与执行流程 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
+| 接口、权限与兼容边界 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
+| 前端方案 | 条件适用 | <适用时填 owner；否则 `N/A`> | <证据或不适用理由> |
+| 风险、迁移、发布、回滚与监控 | 必填 | `#风险迁移发布回滚与监控` | <具体风险，或有证据的无风险结论> |
+| 验证方案 | 必填 | `#验证方案` | <可执行验证依据> |
+
+每个 actual-end 的 detailed owner 都维护自己的适用性 inventory。必填范围必须有 canonical owner 和证据；条件适用范围只有标记为适用时才需要 owner section。条件范围不适用时，owner 写 `N/A`，由 inventory 行持有证据化理由，并省略对应正文。缺少 inventory、必填 owner、适用条件范围的 owner，或证据化不适用理由时，设计不完整。
+
+### Decision Ledger
+
+| ID | Decision | Source | Blocking | Status | Evidence / explicit confirmation |
+| --- | --- | --- | --- | --- | --- |
+| D-001 | <架构、接口、数据、安全或视觉决策> | `proposal.md#...` / `<path:line>` / user answer | yes | `user-confirmed` | confirmation record or code evidence |
+
+### 决策 1：[主题]
+- **ID**：`D-001`
+- **选择**：[用户确认的选择]
+- **理由**：[依据]
+- **来源**：[proposal 台账 / PRD / 当前代码 / 本轮用户回答]
+- **状态**：[终态状态]
+- **是否阻塞**：[是 / 否]
+
+（涉及新增复杂度时，在“理由”中说明最简单可行方案为何不足，并给出当前需求、实际变体或性能约束的证据；遵循 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engineering-quality.md`，不以未来可能复用代替必要性依据。）
+
+### 决策 2：[主题]
+- **选择**：[用户确认的选择]
+- **理由**：[依据]
+
+### Pre-write Confirmation Evidence
+
+- Covered IDs: `D-001`
+- Outstanding blocking decisions: `none`
+- Explicit user authorization to write: <本次确认消息或等价明确授权>
+- Confirmed review revisions merged: <修订编号及要点摘要；无审阅期修订时写 none>
 ```
 
 For every actual end, place the Decision Ledger and Pre-write Confirmation Evidence in exactly one unique detailed owner: the small end file or one manifest-listed detail fragment. All design end owners use one globally unique D-NNN sequence. Cross-end decisions have one owner only; the split index records ownership only and does not duplicate decision body content. Each owner's `Covered IDs` lists exactly that owner's persisted IDs. Persisted ledger rows need a unique ID, source, blocking value, terminal status, and confirmation evidence; `needs-user-confirmation` must not persist in final design output.
@@ -231,7 +230,7 @@ Apply `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md` after resolving e
 
 - 按 fragment manifest 顺序检查完整 logical design，同时检查每个 end/fragment 的局部结构。
 - 每个 actual-end 都有完整的设计范围适用性 inventory；架构主线、核心对象、风险结论和验证方案始终有唯一 owner，条件范围适用时有 owner、不适用时由 inventory 持有证据化理由。
-- 先给出架构主线和已确认决策，再展开数据、接口、状态和前端细节。
+- 先给出架构主线和核心技术方案（正文前置），再附设计范围适用性与 Decision Ledger（审计元数据后置）；架构图、目录树、调用链、接口清单表和状态流转表保持结构化载体，不压缩成大段纯文字。
 - 新增复杂度有当前证据，延后项有适用上限和可验证升级条件；代码草图的 docstring/注释解释职责与原因，并与设计一致。
 - 首次出现的必要术语使用直白解释，精确技术标识符保持不变。
 - 数据模型的字段定义只由模型代码或完整字段表之一拥有；物理映射、字段/存储取舍、查询/索引映射不重复字段事实。

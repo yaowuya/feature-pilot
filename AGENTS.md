@@ -1,12 +1,12 @@
 # FeaturePilot (`fp`) for Codex and other agents
 
-FeaturePilot is an AI feature-development guide for `需求 → 原型/设计 → 计划 → 执行 → 归档`. This repository ships the same `skills/` to Claude Code, Codex, Cursor, and DeepSeek Harness. Current release: `1.0.0`.
+FeaturePilot is an AI feature-development guide for `需求 → 原型/设计 → 计划 → 执行 → 归档`. This repository ships the same `skills/` to Claude Code, Codex, Cursor, DeepSeek Harness, and Antigravity. Current release: `1.0.0`.
 
 `AGENTS.md` is a router, not a workflow contract cache. Resolve the current intent, read the matching skill completely, then read every conditional contract whose trigger matches before acting. Those files own the behavior; this file owns only discovery. If a routed resource is missing or unreadable, stop and report the incomplete plugin installation rather than searching the target repository for a substitute.
 
 ## Codex and Cursor skill router
 
-Codex and Cursor do not run Claude Code slash commands directly. Treat `/fp-*` names as workflow labels and load the matching installed skill. Cursor uses native `fp-*` skill names; its resource bootstrap lives in `adapters/cursor/rules/featurepilot.mdc`, and shared loading rules live in `skills/_shared/workspace-rules.md`:
+Codex, Cursor, and Antigravity do not run Claude Code slash commands directly. Treat `/fp-*` names as workflow labels and load the matching installed skill. Cursor and Antigravity use native `fp-*` skill names; Cursor's bootstrap lives in `adapters/cursor/rules/featurepilot.mdc`, Antigravity's lives in `rules/AGENTS.md`, and shared loading rules live in `skills/_shared/workspace-rules.md`:
 
 | User intent | Read first |
 |---|---|
@@ -18,6 +18,7 @@ Codex and Cursor do not run Claude Code slash commands directly. Treat `/fp-*` n
 | Explicit PRD authoring or revision | `skills/fp-prd/SKILL.md` |
 | Small local change or bug fix without the full document chain | `skills/fp-quick/SKILL.md` |
 | 提交代码, review and commit current changes, or explicitly request auto push and PR/MR | `skills/fp-commit/SKILL.md` |
+| Preview, perform or resume a local Git branch merge, including a multi-branch sync | `skills/fp-merge/SKILL.md` |
 | Implement or refine UI from a Figma node URL | `skills/fp-figma/SKILL.md` |
 | Proposal only | `skills/fp-propose/SKILL.md` |
 | Technical design | `skills/fp-brainstorm/SKILL.md` |

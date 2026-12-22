@@ -140,7 +140,15 @@ function Assert-ReviewSkillContract([string]$text, [string]$surface) {
     ) "$surface Step 4 generation order"
     Assert-Condition ($step4Body.Contains('不得复制台账行或机械复制叙述性设计正文')) "$surface lost the narrative no-copy boundary"
     Assert-Condition ($step4Body.Contains('模型代码或完整字段定义表可以从 canonical design 精确摘录一种')) "$surface lost the authorized exact field-carrier excerpt"
-    Assert-Anchors $step4Body @('数据模型变更前后对照', '`review.md` 不展示 SQL 草案') "$surface review projection and SQL boundary"
+    Assert-Anchors $step4Body @(
+        '整体架构图（ASCII / Mermaid）与核心调用链'
+        '完整接口清单与公共接口签名表'
+        '状态流转表与关键并发规则'
+        '前端菜单/路由与核心交互表'
+        '优先完整保留'
+        '数据模型变更前后对照'
+        '`review.md` 不展示 SQL 草案'
+    ) "$surface review projection and SQL boundary"
     Assert-Condition (-not $step4Body.Contains('不得复制决策正文或设计正文')) "$surface retains a blanket no-copy rule that contradicts exact excerpts"
 
     $boundaryBody = $boundary.Groups['body'].Value
@@ -151,6 +159,7 @@ function Assert-ReviewSkillContract([string]$text, [string]$surface) {
     ) "$surface insufficiency preservation/no-partial-output path"
     Assert-OrderedAnchors $boundaryBody @(
         '若发现 `review.md`'
+        '把适用的整体架构图/完整接口清单/状态流转退化成空泛跳转提纲'
         '超出 500 lines / 30,000 characters'
         '则不得交付'
         '重新生成'
@@ -183,16 +192,17 @@ function Assert-ReviewTemplateContract([string]$text, [string]$surface) {
     $expectedHeadings = @(
         '## 评审结论'
         '## 业务和技术主线'
+        '### 整体架构与调用链'
         '## 核心对象与职责'
         '## 数据模型评审'
         '### 数据模型变更前后对照'
         '### 接近实现的模型代码'
         '### 完整字段定义'
-        '### 物理存储、继承与重复存储'
-        '### 字段与存储取舍'
+        '### 物理存储、继承与关键取舍'
         '### 查询模式与索引映射、约束与迁移'
+        '## 接口、权限和兼容边界'
+        '### 接口清单与契约'
         '## 状态、并发和执行流程'
-        '## 接口、权限和旧入口隔离'
         '## 前端方案'
         '## 主要风险、迁移、发布和验证'
         '### 主要风险'
@@ -208,11 +218,19 @@ function Assert-ReviewTemplateContract([string]$text, [string]$surface) {
         Assert-Condition ($actualHeadings[$index] -ceq $expectedHeadings[$index]) "$surface heading order changed at position $($index + 1): expected $($expectedHeadings[$index]); found $($actualHeadings[$index])"
     }
 
+    $archSection = Get-UniqueMarkdownSectionMatch $inner '### 整体架构与调用链' $surface
+    $modelCodeSection = Get-UniqueMarkdownSectionMatch $inner '### 接近实现的模型代码' $surface
+    Assert-Condition ([regex]::Matches($archSection.Groups['body'].Value, '(?m)^```text[ \t]*\r?$').Count -eq 1) "$surface architecture section must contain one triple-backtick diagram opener"
+    Assert-Condition ([regex]::Matches($modelCodeSection.Groups['body'].Value, '(?m)^```text[ \t]*\r?$').Count -eq 1) "$surface model-code section must contain one triple-backtick code opener"
+    Assert-Anchors $archSection.Groups['body'].Value @(
+        '| 触发场景 | 核心调用链 | 可观察终态 | 设计依据 |'
+    ) "$surface architecture call-chain table"
+
     $innerFenceOpen = @([regex]::Matches($inner, '(?m)^```text[ \t]*\r?$'))
     $innerFenceClose = @([regex]::Matches($inner, '(?m)^```[ \t]*\r?$'))
-    Assert-Condition ($innerFenceOpen.Count -eq 1) "$surface must preserve one inner triple-backtick model-code opener"
-    Assert-Condition ($innerFenceClose.Count -eq 1) "$surface must preserve one inner triple-backtick model-code closer"
-    Assert-Condition ($innerFenceOpen[0].Index -lt $innerFenceClose[0].Index) "$surface inner model-code fence is inverted"
+    Assert-Condition ($innerFenceOpen.Count -eq 2) "$surface must preserve exactly two authorized triple-backtick text openers (architecture diagram + model code)"
+    Assert-Condition ($innerFenceClose.Count -eq 2) "$surface must preserve exactly two authorized triple-backtick closers"
+    Assert-Condition ($innerFenceOpen[0].Index -lt $innerFenceClose[0].Index -and $innerFenceClose[0].Index -lt $innerFenceOpen[1].Index -and $innerFenceOpen[1].Index -lt $innerFenceClose[1].Index) "$surface inner code fences are inverted or nested"
 
     # The review needs the confirmed delta, while the DDL draft stays in the design owner.
     $modelDelta = Get-UniqueMarkdownSectionMatch $inner '### 数据模型变更前后对照' $surface
@@ -222,17 +240,20 @@ function Assert-ReviewTemplateContract([string]$text, [string]$surface) {
         '已确认无模型变更'
         '不展示 SQL 草案'
     ) "$surface model delta contents"
-    # The template has one model-code example; any other fence can conceal a SQL draft even without a sql language tag.
+    # Only the architecture-diagram and model-code fences are allowed; any extra fence can conceal a SQL draft even without a sql language tag.
     $innerFenceCount = [regex]::Matches($inner, '(?m)^[ \t]*(?:`{3,}|~{3,})[^\r\n]*\r?$').Count
-    Assert-Condition ($innerFenceCount -eq 2) "$surface must contain only the model-code fence"
+    Assert-Condition ($innerFenceCount -eq 4) "$surface must contain only the architecture-diagram and model-code fences"
 
     Assert-Condition ($text.Contains('数据模型适用时，只生成一种字段定义表示：canonical design 含接近实现的模型代码时精确摘录代码并省略“完整字段定义”；否则使用已确认的完整字段定义表并省略代码小节。不得从字段表推导或编造模型代码。')) "$surface lost the code-or-field-table rendering contract"
     Assert-Condition ($inner.Contains('| 字段 | 类型 | 必填/空值 | 默认值 | 关联/约束 | 设计依据 |')) "$surface lost the complete-field-definition alternative"
-    $physicalHeader = '| 逻辑对象 | 物理表/存储 | 继承字段来源 | 主键与关联键 | 重复存储结论 |'
-    Assert-Condition ($inner.Contains($physicalHeader)) "$surface lost the non-duplicating physical-storage table"
+    $physicalHeader = '| 逻辑对象 | 物理表/存储 | 继承来源与主键/关联 | 关键字段或存储取舍 | 重复存储结论 |'
+    Assert-Condition ($inner.Contains($physicalHeader)) "$surface lost the non-duplicating physical-storage and choice table"
     Assert-Condition (-not $inner.Contains('| 逻辑对象 | 物理表/存储 | 显式字段 |')) "$surface physical mapping table repeats explicit field definitions"
-    Assert-Condition ($inner.Contains('字段或存储选择')) "$surface lost field/storage choice rationale"
+    Assert-Condition ($inner.Contains('关键字段或存储取舍')) "$surface lost field/storage choice rationale"
     Assert-Condition ($inner.Contains('查询模式与索引映射')) "$surface lost query-to-index review evidence"
+    Assert-Condition ($inner.Contains('| 接口/方法 | 入口/路径或签名 | 核心输入与输出 | 权限与隔离边界 | 设计依据 |')) "$surface lost concrete interface-list table"
+    Assert-Condition ($inner.Contains('| 触发事件/操作 | 允许原状态 | 成功终态与并发变更 | 失败/异常收束 | 设计依据 |')) "$surface lost state-transition table"
+    Assert-Condition ($inner.Contains('| 页面/视图 | 路由与入口 | 核心交互与状态边界 | 复用组件与视觉依据 | 设计依据 |')) "$surface lost frontend route/interaction table"
 
     $validation = Get-UniqueMarkdownSectionMatch $inner '### 验证清单' $surface
     $verdict = Get-UniqueMarkdownSectionMatch $inner '## 评审结论记录' $surface
@@ -308,7 +329,8 @@ function Assert-DesignProducerCoverageContract([string]$text, [string]$surface) 
         '模型级逻辑或元数据'
         '每项物理变更对应 SQL'
         '目标数据库'
-        '已确认支持多个库时逐库展示。'
+        'DDL 语法完全一致的数据库合并展示 1 份共用 SQL'
+        '存在方言或字段类型差异的数据库单独展示独立 SQL 块'
         'SQL 方言待确认'
         '无表结构变更'
         '无模型变更'
@@ -316,6 +338,22 @@ function Assert-DesignProducerCoverageContract([string]$text, [string]$surface) 
     ) "$surface model delta and SQL evidence"
     $ddl = [regex]::Match($modelChangeBody, '(?ms)^~~~sql[ \t]*\r?\n(?<sql>.*?)\r?\n^~~~[ \t]*\r?$')
     Assert-Condition ($ddl.Success -and -not [string]::IsNullOrWhiteSpace($ddl.Groups['sql'].Value)) "$surface SQL example must be a closed, nonempty block"
+
+    Assert-OrderedAnchors $text @(
+        '## 第一部分：技术方案详述'
+        '### 架构主线'
+        '## 第二部分：架构决策与确认记录'
+        '### 设计范围适用性'
+        '### Decision Ledger'
+        '### Pre-write Confirmation Evidence'
+        'Confirmed review revisions merged'
+    ) "$surface body-first reading order and audit metadata tail"
+    Assert-Anchors $text @(
+        '整体架构图（ASCII / Mermaid）'
+        '目录结构树（ASCII 树）'
+        '完整接口清单表'
+        '状态流转表'
+    ) "$surface high-readability design carriers"
 
     $mandatoryOwners = [ordered]@{
         '架构主线' = '`#架构主线`'
@@ -392,7 +430,9 @@ function Assert-CommandChecksumContract([string]$text, [string]$surface) {
         '只写 change根 review.md'
         'small form覆盖全端'
         '独立可读的完整评审文档'
+        '直出架构图/接口清单/状态表'
         '不复制台账/叙述正文'
+        'SQL'
         '字段载体仅精确摘录一种'
         '不编造'
     ) "$surface checksum bullet 2"
@@ -443,11 +483,19 @@ Assert-Anchors $designTemplate @(
 ) 'design template'
 Assert-DesignProducerCoverageContract $designTemplate 'design template'
 Assert-OrderedAnchors $brainstorm @(
+    '所见即所落'
+    '400 行'
+    '24,000 字符'
     '后端数据模型适用时，逐节确认须展示 `数据模型变更与 SQL`'
     '模型级逻辑或元数据'
+    'DDL 语法完全一致的数据库合并展示 1 份共用 SQL'
+    '#### 审阅期修订合入闭环'
+    'Confirmed Revisions'
     '#### Pre-write content confirmation'
     '### 第五步：写入设计文件'
-) 'fp-brainstorm pre-write model-change preview'
+    'Confirmed review revisions merged'
+    '不得抛弃已确认章节从对话重新全文起草'
+) 'fp-brainstorm pre-write model-change preview and revision merge closure'
 
 Assert-ReviewSkillContract $reviewSkill 'fp-design-review skill'
 Assert-ReviewTemplateContract $reviewTemplate 'review template'
@@ -466,8 +514,12 @@ Assert-Condition (-not (Test-ReviewSkillContract $removedPreservation)) 'mutatio
 $allowedPartialOutput = Replace-Required $reviewSkill '不得写入或覆盖部分评审' '可以写入或覆盖部分评审' 'the no-partial-output rule'
 Assert-Condition (-not (Test-ReviewSkillContract $allowedPartialOutput)) 'mutation survived: insufficiency may write a partial review.md'
 
-$outOfScopeCheckbox = Replace-Required $reviewTemplate '<按触发、处理、状态变化、结果与失败收束说明完整主线；只提炼设计已有内容。>' '- [ ] 不应出现在业务和技术主线中的复选框。' 'the business-mainline placeholder'
+$outOfScopeCheckbox = Replace-Required $reviewTemplate '<按触发、处理、状态变化、结果与失败收束说明完整主线；在主线中提炼最简单可行方案、复用点和新增复杂度的当前必要性，链接相应 design owner；只提炼设计已有内容。>' '- [ ] 不应出现在业务和技术主线中的复选框。' 'the business-mainline placeholder'
 Assert-Condition (-not (Test-ReviewTemplateContract $outOfScopeCheckbox)) 'mutation survived: a checkbox may appear outside validation or final verdict'
+$removedArchDiagram = Replace-Required $reviewTemplate '### 整体架构与调用链' '### 架构摘要' 'the architecture diagram and call-chain section'
+Assert-Condition (-not (Test-ReviewTemplateContract $removedArchDiagram)) 'mutation survived: review may omit the architecture diagram and call-chain section'
+$removedInterfaceList = Replace-Required $reviewTemplate '### 接口清单与契约' '### 接口备注' 'the concrete interface-list section'
+Assert-Condition (-not (Test-ReviewTemplateContract $removedInterfaceList)) 'mutation survived: review may omit the concrete interface-list section'
 $mandatoryCoreOmitted = Replace-Required $reviewTemplate 'core-object responsibilities' 'optional core-object details' 'the mandatory core-object section'
 Assert-Condition (-not (Test-ReviewTemplateContract $mandatoryCoreOmitted)) 'mutation survived: mandatory core-object responsibilities may be omitted'
 $duplicateDesignEntry = Replace-Required $reviewTemplate '- `design/00-index.md`' "- ``design/00-index.md```r`n- ``design/backend.md``" 'the unique design entry'
@@ -519,8 +571,10 @@ $producerSqlRemoved = Replace-Required $designTemplate '~~~sql' '~~~text' 'the m
 Assert-Condition (-not (Test-DesignProducerCoverageContract $producerSqlRemoved)) 'mutation survived: a model change can omit the SQL code block'
 $producerUnclosedSql = $designTemplate -creplace '(?m)^~~~[ \t]*\r?\n', ''
 Assert-Condition (-not (Test-DesignProducerCoverageContract $producerUnclosedSql)) 'mutation survived: the producer SQL block can remain open'
-$producerSkipsDatabase = Replace-Required $designTemplate '已确认支持多个库时逐库展示。' '已确认支持多个库时无需逐库展示。' 'the required per-database SQL rule'
-Assert-Condition (-not (Test-DesignProducerCoverageContract $producerSkipsDatabase)) 'mutation survived: the producer may skip a confirmed target database'
+$producerSkipsDatabase = Replace-Required $designTemplate '存在方言或字段类型差异的数据库单独展示独立 SQL 块' '存在方言或字段类型差异的数据库无需单独展示 SQL 块' 'the required divergent-database SQL rule'
+Assert-Condition (-not (Test-DesignProducerCoverageContract $producerSkipsDatabase)) 'mutation survived: the producer may skip a divergent target database'
+$producerDropsRevisionEvidence = Replace-Required $designTemplate 'Confirmed review revisions merged' 'Review notes' 'the merged review revisions evidence line'
+Assert-Condition (-not (Test-DesignProducerCoverageContract $producerDropsRevisionEvidence)) 'mutation survived: the producer may omit merged review revisions evidence'
 
 $reviewWithoutBefore = Replace-Required $reviewTemplate '| 物理表/存储 | 变更对象 | 操作 | 变更前 | 变更后 | 设计依据 |' '| 物理表/存储 | 变更对象 | 操作 | 变更后 | 设计依据 |' 'the review before/after table'
 Assert-Condition (-not (Test-ReviewTemplateContract $reviewWithoutBefore)) 'mutation survived: review may omit the before state'
@@ -538,11 +592,11 @@ $missingFieldAlternative = Replace-Required $reviewTemplate '### 完整字段定
 Assert-Condition (-not (Test-ReviewTemplateContract $missingFieldAlternative)) 'mutation survived: table-only canonical designs cannot render review output'
 $inventedCodeAllowed = Replace-Required $reviewTemplate '不得从字段表推导或编造模型代码。' '可以从字段表推导模型代码。' 'the no-invented-code rule'
 Assert-Condition (-not (Test-ReviewTemplateContract $inventedCodeAllowed)) 'mutation survived: table-only model facts may be converted into invented code'
-$blanketNoCopy = Replace-Required $reviewSkill '不得复制台账行或机械复制叙述性设计正文。只有 review template 授权的模型代码或完整字段定义表可以从 canonical design 精确摘录一种' '不得复制决策正文或设计正文' 'the exact-excerpt exception to narrative no-copy'
+$blanketNoCopy = Replace-Required $reviewSkill '不得复制台账行或机械复制叙述性设计正文。面向人工审阅的高可读性结构化内容应从 canonical design 精确投影，包括：整体架构图（ASCII / Mermaid）与核心调用链、模型代码或完整字段定义表可以从 canonical design 精确摘录一种' '不得复制决策正文或设计正文' 'the exact-excerpt exception to narrative no-copy'
 Assert-Condition (-not (Test-ReviewSkillContract $blanketNoCopy)) 'mutation survived: a blanket no-copy rule may prohibit required exact field excerpts'
 $commandForbidsFieldExcerpt = Replace-Required $command '字段载体仅精确摘录一种' '不复制任何字段载体' 'the command field-carrier excerpt exception'
 Assert-Condition (-not (Test-CommandChecksumContract $commandForbidsFieldExcerpt)) 'mutation survived: the command may forbid every exact field excerpt'
-$duplicatedExplicitFields = Replace-Required $reviewTemplate '| 逻辑对象 | 物理表/存储 | 继承字段来源 | 主键与关联键 | 重复存储结论 |' '| 逻辑对象 | 物理表/存储 | 显式字段 | 继承字段来源 | 主键与关联键 | 重复存储结论 |' 'the non-duplicating physical table'
+$duplicatedExplicitFields = Replace-Required $reviewTemplate '| 逻辑对象 | 物理表/存储 | 继承来源与主键/关联 | 关键字段或存储取舍 | 重复存储结论 |' '| 逻辑对象 | 物理表/存储 | 显式字段 | 继承来源与主键/关联 | 关键字段或存储取舍 | 重复存储结论 |' 'the non-duplicating physical table'
 Assert-Condition (-not (Test-ReviewTemplateContract $duplicatedExplicitFields)) 'mutation survived: physical mapping may duplicate explicit field definitions'
 $queryEvidenceRemoved = Replace-Required $reviewTemplate '查询模式与索引映射' '索引列表' 'the query-to-index evidence section'
 Assert-Condition (-not (Test-ReviewTemplateContract $queryEvidenceRemoved)) 'mutation survived: review may omit query-to-index evidence'

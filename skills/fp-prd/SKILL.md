@@ -25,10 +25,8 @@ It only creates product requirements artifacts:
 
 It supports two order modes:
 
-1. **PRD-first mode（默认）**: confirm PRD-blocking decisions, optionally run an explicitly user-selected prototype, write the selected PRD form.
-2. **Prototype-first mode（原型优先）**: only after the user explicitly selects it, confirm prototype-blocking decisions, generate/review/iterate the resolved prototype first, then generate the selected PRD form from the confirmed prototype and decisions.
-
-已有前端的原型渲染默认使用 **static-modular**：复用已确认基座的静态资源，以同技术栈模块化源码和本地 Mock 生成可直接打开的预览，不运行构建。只有用户确认需要真实组件运行时、构建链或框架行为时才选择 **project-native**；**standalone-html** 仅用于用户明确选择的单文件轻量/遗留场景。PRD-first/Prototype-first 不决定渲染技术。创建隔离原型源码不是生产实现授权。
+1. **PRD-first mode（默认）**：确认需求，批准后写 PRD，再按明确选择交付随附原型。
+2. **Prototype-first mode（原型优先）**：仅在用户明确选择先看页面或先做原型时，先确认、生成、评审原型，再补齐需求并单独批准 PRD。A UI-heavy idea never selects this mode by itself.
 
 It must not create `proposal.md`, `design.md`, or `tasks/`, and must not enter production implementation or modify shared prototype bases.
 
@@ -88,15 +86,27 @@ PRD 的默认读者是产品经理、业务方、设计师和研发评审者。P
 
 默认完成汇报只面向产品读者，包含：PRD 入口、核心产品范围、原型入口（若有）、非阻塞问题、`/fp-start <slug>`。原型技术元数据、构建/浏览器/视觉检查与 Git 状态保留在 manifest/evidence 与内部报告中，仅在用户询问时展开。
 
+## Input
+
+If input is empty, stop and ask for one sentence describing an idea, pain point, goal, or user story. Do not explore files or create anything.
+
 ## Required Interview Skill
 
 Before writing any PRD file, load and follow `fp-prd-grill-me`.
 
 `fp-prd-grill-me` is responsible for questioning, code-fact exploration limits, blocking decisions, recommended answers, answer-format instructions, ambiguity handling, correction handling, and confirmation gates. `fp-prd` is responsible only for the PRD path, template, prototype rules, self-review, and handoff.
 
+### Targeted revision
+
+明确修订现有 PRD 时，先于代码探查和访谈定位原稿。只解析用户指定或当前已明确的 slug，目标缺失或有歧义就先澄清，不遍历历史、不另建同名变更。
+
+1. 按 Existing artifact and conflict handling 检测双形态、残缺索引或旧路径。有效时读取完整 `prd.md`，或按 manifest order 读齐全部分片，核对唯一归属。先询问修订、替换或取消。选替换回到正常访谈，取消立即停止。
+2. 修订时交给 `fp-prd-grill-me` 原稿依据、本次差异、波及的流程、规则、验收与章节。沿用有明确来源且未受影响的已确认决定，只补问新增、变化、冲突或证据不足的阻塞项。原稿中的假设仍是待核实的假设。保留批量审阅、逐项确认和本次独立写入批准。
+3. 摘要列原文、拟改内容、受影响章节及路径。写前复核原稿未变，若有变化，重算差异并重新确认。按批准范围只改相关章节、分片和必要的索引，保持无关内容与形态，仍对整份逻辑 PRD 做全文自检。
+
 ### Shared code-fact exploration
 
-在进入 PRD-first 或 Prototype-first 访谈前，仅当输入非空、涉及现有产品/页面/API/模型/权限/兼容行为、当前仓库事实能够降低技术不确定性，且需求并非纯绿地场景时，才使用当前运行时原生技能机制加载一次 `fp:fp-explore`，并向其 `prd-facts` profile 提供下方结构化块。加载顺序如下：如果运行时提供可调用的 `Skill` tool，按共享 workspace 契约的名称映射调用 `fp:fp-explore`（Cursor 使用 `fp-explore`）；否则，使用运行时的 `available skills` 元数据提供的对应 `SKILL.md` 入口，或 Cursor 已确认插件根下的 `skills/fp-explore/SKILL.md`，读取已安装的 FeaturePilot 分发目录中的完整技能说明并严格执行。只有两种机制都无法解析或读取 `fp:fp-explore` 时，才报告插件可用性或安装失败，并在访谈和写入前停止。不得搜索消费者项目来寻找回退，也不得直接读取消费者项目中的 `skills/fp-explore/SKILL.md`。空输入仍按既有规则立即停止，不执行探索。
+仅当非空输入涉及现有产品、页面、API、模型、权限或兼容行为，且代码事实有助于降低技术不确定性时，在访谈前按 workspace 的 `fp-explore loader` 使用以下 `prd-facts` 块调用一次 `fp:fp-explore`。纯新项目（purely greenfield）跳过代码探查。
 
 <!-- fp-explore-invoke
 profile: prd-facts
@@ -115,7 +125,7 @@ external-research: not-authorized
 approved-research-boundary:
 -->
 
-Consume `verified-facts`, `prd-product-surface-facts`, `prd-implementation-evidence`, and `prd-technical-constraints` only as code facts for `fp-prd-grill-me`. Apply Fact conversion before any product question: `prd-product-surface-facts` becomes product-language current behavior, `prd-implementation-evidence` stays out of PRD prose, and every `prd-product-decisions` item stays unanswered for Bucket C or the confirmation summary. Existing UI, enums, routes, APIs, permissions, and adjacent patterns do not imply that the user wants to preserve them, and they never define MVP scope. `fp-prd-grill-me` remains the only interview and confirmation authority, and `fp-prd` must never self-answer Bucket C.
+按 Fact conversion 将 `verified-facts` 中的现状转成产品语言。`prd-technical-constraints` 只约束可行性，`prd-product-decisions` 留给访谈。`fp-prd` must never self-answer Bucket C.
 
 ### Hard interview gate
 
@@ -127,55 +137,17 @@ Before creating any directory or file, the assistant must complete the `fp-prd-g
 2. A user-provided complete PRD that already covers all PRD-blocking decisions, plus explicit approval to normalize it into the template.
 3. An explicit user instruction such as “无需提问，按以下假设生成” or “直接按你的假设生成”, in which case every assumption must be listed in the confirmation summary before writing.
 
-If none of the above is true, run `fp-prd-grill-me` Batch Confirmation Mode: Phase 1 must batch-review Bucket A/B decisions for user correction, then Phase 2 must ask Bucket C questions sequentially one at a time. Target 3-5 Bucket C questions unless the input is already a complete PRD or the user explicitly authorized assumption-based generation. The assistant must never self-answer Bucket C. Code facts, existing menus, enums, routes, or adjacent implementations can reduce technical uncertainty, but they must not replace user confirmation of product goals, MVP scope, roles, permissions risk, acceptance criteria, or prototype expectations. Bucket A holds only user-stated decisions, current product behavior verified in this session, and wording that changes no scope, risk, or behavior; Bucket B holds only easily reversible, low-cost-to-be-wrong display defaults that change no data boundary, permission, lifecycle, or acceptance. Everything else is Bucket C.
+一般路径必须先批量审阅 Bucket A/B，再逐项询问 Bucket C。Bucket A holds only user-stated decisions, verified current behavior and wording with no impact. Bucket B 只含容易撤销且不改变数据、权限、生命周期或验收的展示默认值。其余交给用户逐项决定。即使没有待问项，也要按访谈规则批量确认，之后单独取得写入批准。
 
 Writing `fp-docs/prd-*.md`, `fp-docs/*.prd.md`, or any PRD outside the canonical pair `fp-docs/changes/<slug>/prd.md` / `fp-docs/changes/<slug>/prd/00-index.md` is invalid. If such a legacy path exists, offer to migrate or regenerate into one canonical form; do not keep writing to the legacy path.
 
 The generated logical PRD must use the Mandatory PRD Structure exactly. Do not rename, merge, remove, reorder, or add top-level sections. Do not replace required headings with synonyms. Do not change required table columns. The PRD may add rows and may repeat `3.N <功能名称>` blocks for multiple features, but every newly generated feature block must keep the exact four subsections `功能说明` / `交互逻辑` / `异常处理` / `原型` together in one owner file. Historical blocks with `页面元素` and `3.N.5 原型` remain readable; do not add that legacy field to new PRDs.
 
-## Input
-
-If input is empty, stop and ask the user for one sentence describing an idea, pain point, goal, or user story. Do not explore files or create anything.
-
-Valid inputs include:
-
-- `想给告警列表加负责人筛选`
-- `作为运维人员，我想批量重启主机，以便快速处理故障`
-- `发布失败后排查很麻烦`
-- Semi-structured background, scope, screenshots, Figma links, or reference pages
-
 ## Context Budget and Lazy Reads
 
-`fp-prd` must minimize token usage. It must not read the whole `fp-docs/` tree and must not treat init-generated intel as always current.
+以工作区契约为准，只用 `fp-docs/manifest.md` 作索引。按本轮决策选读相关配置和已登记的 `intel/unknowns.md`、`intel/decisions.md`（absence is not a blocker）。普通缺口作为 change-local unknowns 交给访谈。不得批量读项目资料、无关 change、归档或历史。
 
-Default read set:
-
-1. `fp-docs/manifest.md`, if present — read as an index only.
-2. `fp-docs/intel/unknowns.md` and `fp-docs/intel/decisions.md`, only if the manifest lists actual directly relevant project-level content. Their absence is not a blocker; keep ordinary questions as `change-local unknowns` and ask through the PRD interview.
-3. `fp-docs/settings/prototype-style.md`, only when generating or updating a prototype.
-4. `fp-docs/settings/frontend.md`, only when UI/page/prototype behavior is involved.
-5. `fp-docs/settings/backend.md`, only when backend/API/data/security/permission behavior affects product decisions.
-6. For native prototypes only, the selected app's exact base manifest and relevant sources/evidence under `fp-docs/prototype-bases/<app-id>/`; follow `prototype-contract.md`, not a recursive scan of all bases.
-
-Default do-not-read set:
-
-- Do not read all `fp-docs/intel/*`.
-- Do not read historical `fp-docs/changes/*`, `fp-docs/archive/*`, or `fp-docs/history/*` as PRD context.
-- Do not read broad scan files such as backend/frontend/project overview unless the current question explicitly needs them.
-- Do not read implementation plans, design docs, or task files from unrelated changes.
-
-When exact current implementation facts are needed, use current-code search and read only the relevant source excerpts. Generated intel may provide search hints, but current code and command output win for current-state facts.
-
-For one-release compatibility, a manifest-listed `intel/unknowns-and-decisions.md` may be read as a legacy hint only. It is never required, never current proof, and `fp-prd` must not create or update it.
-
-### Stale Intel Handling
-
-If a relevant intel artifact is stale or has unknown freshness:
-
-- Use it only as a hint for what to search next.
-- Verify exact facts against current source files before using them in decisions.
-- Mention stale/uncertain intel in the confirmation summary only when it affects a product decision.
-- Do not refresh or rewrite project-level intel during `fp-prd`; `supported-init-rerun`：建议重新运行 `/fp-init`，由其展示实时 stale/conflict 清单并执行批准门禁。
+旧版资料和新鲜度未知的 intel 仅用于定位。以当前代码核实，只在影响决策时报告差异。需要刷新时建议另行运行 `/fp-init`（supported-init-rerun），本流程不维护项目级资料。仅原型工作选择对应应用的基座、样式和证据。
 
 ## Business closure gate
 
@@ -188,44 +160,18 @@ If a relevant intel artifact is stale or has unknown freshness:
 
 ## Process
 
-At the start, choose one of two modes from user intent:
+### 访谈与原型选择
 
-- **PRD-first mode（默认）**: use when the user wants a requirements document, user story clarification, or normal `/fp-prd <idea>` flow.
-- **Prototype-first mode（原型优先）**: use only when the user says they want to see/try/adjust the prototype first, or mentions “先原型/先看页面/先出页面/先做交互稿”. A UI-heavy idea never selects this mode by itself; it only makes the Prototype selection gate a recommendation.
+1. 指定修订先执行 Targeted revision。按 Shared code-fact exploration 判断是否探查现状，有足够依据提出下一个产品问题即停止。两种模式都加载 `fp-prd-grill-me`，遵循其业务优先顺序和确认规则。
+2. 应用 Prototype selection gate。需要用户选择且尚未明确时，present the three options (直接写 PRD / 先做轻量产品线框 / 先做可运行交互原型)，等待明确选择。复用本次明确答复，不用推荐代替选择。
+3. 仅当选择原型、明确原型优先或需处置既有原型时，读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prototype.md`，在解析原型前遵守共享 prototype-contract。其他情况跳过原型详情。仅选择先看原型时才进入 Prototype-first，按该分支单独批准生成并评审，确认原型后补齐未演示的业务决策，再返回下方写入确认。
 
-### PRD-first mode
+### PRD 写入确认
 
-1. For a non-empty existing-product request that meets the Shared code-fact exploration conditions, load `fp:fp-explore` using the Shared code-fact exploration loading order, run the `prd-facts` invocation above, apply Fact conversion, and pass only product-language current behavior plus unanswered product decisions into `fp-prd-grill-me`. For a purely greenfield idea, skip repository exploration.
-2. Load `fp-prd-grill-me`; it owns the interview even when `prd-facts` ran.
-3. Stop code-fact investigation as soon as the next useful product question is known.
-4. Use `fp-prd-grill-me` Batch Confirmation Mode to confirm PRD-blocking decisions in the interview order it owns: intent, deployment/usage boundary, business objects, relations, lifecycle and reference semantics, content model, journey and output scope, then exceptions/permissions/logs/acceptance. Unless the user provided a complete PRD or explicitly authorized assumption-based generation, Phase 1 must batch-review Bucket A/B decisions, then Phase 2 must ask Bucket C questions one at a time with a 3-5 question target. Do not self-answer Bucket C.
-5. Generate a kebab-case slug, then resolve the existing PRD paths under `fp-docs/changes/<slug>/` according to the shared artifact-layout contract. Do not write yet.
-6. Select the final PRD form before writing per the shared artifact-layout contract: default to the small form in `prd.md`; use split form in `prd/00-index.md` plus a fragment manifest and indexed fragments only under that contract's overflow/approval/setting gates. Preserve an existing canonical form unless the confirmed change requires an explicitly approved conversion.
-7. Apply the Prototype selection gate. When a prototype is part of the delivery, present the three options (直接写 PRD / 先做轻量产品线框 / 先做可运行交互原型) and wait for the user's choice; a UI-heavy idea only adds the recommendation. For a selected prototype, resolve its mode (defaulting to `static-modular` for an existing frontend), path, base and freshness through Prototype Rules before including source/Mock scope, preview commands/cwd and all dependency/configuration effects.
-8. Show a confirmation summary containing the Business closure gate results, confirmed decisions, assumptions, non-blocking open questions, selected PRD form, canonical entrypoint, fragment ownership when split, and the resolved prototype choice. Include any overwrite, revision, or conversion/removal action. Wait for explicit user approval; a recommendation from the assistant is not approval.
-9. Create only the necessary project-root artifact path for the approved form. Do not create or modify `fp-docs/manifest.md`, `settings/`, or `intel/`; recommend `/fp-init` separately when they are absent.
-10. Write the selected form from `${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prd-template.md`, applying the product-language gate. The logical PRD must preserve exact top-level headings 一 through 六, exact subsection headings, exact table columns, exact ordering, and no extra top-level sections. In split form, write the final fragments directly in manifest order; do not generate and mechanically cut a monolith.
-11. If a prototype was selected and approved, execute the Prototype Rules below for the approved rendering mode and reference the resolved manifest/preview or legacy HTML from the unique owner of the complete feature block and its `3.N.4 原型` subsection. Keep prototype technical metadata in manifest/evidence.
-12. Run PRD self-review, then report using the Report layering contract.
-
-### Prototype-first mode
-
-Use this mode to make the prototype the primary clarification artifact before PRD writing. The user must have selected the runnable-interaction prototype option, or explicitly asked for a prototype first.
-
-1. For a non-empty existing-product request that meets the Shared code-fact exploration conditions, load `fp:fp-explore` using the Shared code-fact exploration loading order, run `prd-facts`, apply Fact conversion, and pass only product-language current behavior and unanswered decisions to `fp-prd-grill-me`. For a purely greenfield idea, skip repository exploration.
-2. Load `fp-prd-grill-me`; it owns the Prototype-first interview even when `prd-facts` ran. Before any page question, it must complete the business-object, relation, and lifecycle phases.
-3. Generate a kebab-case slug early and resolve existing PRD forms and both prototype paths (`prototype.html`, `prototype/manifest.json`). Apply artifact-layout and prototype-contract conflict handling before any write.
-4. Use `fp-prd-grill-me` Prototype-first interview to confirm prototype-blocking decisions: target user/page/workflow, relevant business and UI states, fields/actions/validation, concrete interactions, visual sources, and rendering mode. For project-native, include selected app, baseReference, incremental source/Mock scope and verified build/preview commands with cwd.
-5. Show a prototype confirmation summary with the selected mode, canonical path and native source/preview paths, demonstrated behavior, remaining business unknowns, and all write/build/dependency/overwrite effects. Wait for explicit user approval; existing base setup approval is not this approval.
-6. Create only the approved change-owned paths and generate the prototype using Prototype Rules. Do not create project-level bases, settings or intel.
-7. Report the source and preview paths, verified local preview command/URL, actual verification and limitations. Ask the user to review; do **not** write either PRD Markdown form yet.
-8. For requested changes, update prototype source/Mock, rebuild and revalidate the selected prototype; do not patch compiled preview output. Repeat review until explicit confirmation.
-9. After prototype confirmation, derive only demonstrated PRD decisions from the confirmed prototype plus interview answers. Apply the Business closure gate and use `fp-prd-grill-me` for remaining Bucket C questions one at a time; do not re-ask confirmed decisions, and never treat an undemonstrated rule as confirmed by the prototype.
-10. Select the PRD canonical form and show the final summary with Business closure gate results, entrypoint, fragment ownership and overwrite/conversion/removal actions. Wait for explicit approval.
-11. Write the Mandatory PRD Structure verbatim, applying the product-language gate. The owner of `3.N.4 原型` keeps only the product-level prototype slots from the template and distinguishes demonstrated requirements from separately confirmed business decisions; prototype technical metadata stays in manifest/evidence.
-12. Run self-review, then report using the Report layering contract.
-
-Do not create directories, write files or run build/preview/install commands before their relevant summary is approved. Prototype-first permits prototype generation before PRD writing, not a bypass of PRD or production implementation gates.
+1. 保留修订目标，新建时生成 kebab-case slug。按下方冲突规则核对目标，只询问尚未确认或已变化的处置。按 artifact-layout 选择形态，default to the small form。仅超限、明确批准或项目设置要求时才拆分。保留已有形态，转换需单独明确批准。
+2. 展示业务闭环、已确认决定、假设、非阻塞问题、原型选择、入口、分片归属和修订差异。列出所有覆盖、转换和删除影响。随附原型必须列出该分支要求的全部副作用。Wait for explicit user approval. 访谈确认、选择修订或确认原型均不授权写 PRD。
+3. 批准后按 PRD output contract 加载规则和模板，只创建必要的变更路径。保持固定六章、表头和完整功能块，分片按清单直接写入，不机械切割整稿。PRD-first 如有获批随附原型，再按原型分支交付。原型入口由对应功能块 `3.N.4 原型` 唯一持有。
+4. 对完整逻辑 PRD 自检，再按 Report layering 汇报。不创建或修改项目级 manifest、settings 或 intel。
 
 ### Existing artifact and conflict handling
 
@@ -234,8 +180,8 @@ Before every PRD write or revision, check `prd.md`, `prd/`, and `prd/00-index.md
 - If `prd.md` and `prd/` both exist, stop: PRD has no compatible dual-form legacy mode. Ask the user to authorize a migration that transfers all unique content into one canonical form, validates it, and removes the obsolete path.
 - If `prd/` exists without `prd/00-index.md`, stop and report the incomplete split artifact.
 - If exactly one canonical form exists, preserve it unless the confirmed content requires conversion. State the conversion and obsolete-path removal in the pre-write summary and wait for explicit approval.
-- For an existing canonical artifact, ask whether to revise it, overwrite/replace it, or cancel. Do not append content outside the logical template.
-- If either prototype form exists, apply prototype-contract resolution, preserve the current mode and ask whether to revise, replace/convert, or cancel. Both forms or an incomplete native directory block prototype work; do not hide conflicts by choosing another filename.
+- For an existing canonical artifact, confirm revise, overwrite/replace, or cancel once for this operation. Do not append content outside the logical template.
+- If `prototype.html` or `prototype/` exists, load the prototype branch above, check both forms and confirm disposition before reuse or changes. Conflicting or incomplete forms block prototype work.
 
 A conversion must transfer all unique content, validate the new logical artifact, and remove the old form before completion so `prd.md` and `prd/` never remain together as Producer output.
 
@@ -249,33 +195,15 @@ Do not load the shared writing contract or output template during interview turn
 - Logical concatenation in fragment manifest order must pass logical template validation against the exact Mandatory PRD Structure. Every mandatory heading and table has exactly one owner and appears in canonical order.
 - Keep every complete `3.N` feature block in one fragment. Other fragments link to an owner instead of duplicating detailed content.
 
-## Prototype Rules
-
-Generate a prototype only when the Prototype selection gate was satisfied for a page, dialog, complex form/table, wizard, dashboard, or unclear interaction. Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/prototype-contract.md` before choosing paths, generating or reviewing either mode.
-
-Apply **prototype-gitignore-guard** before either mode is written/reused: include the managed-block diff for `fp-docs/.gitignore` and any tracked-prototype disposition in the approval summary, establish the ignore rules first, and verify actual Git ignore/index state. This narrow control-file permission does not authorize other information-layer edits. Prototype source, Mock, preview and evidence are local-only and must not be committed.
-
-- For **static-modular** (default for an existing frontend), copy the base's static assets into the change, then add only this change's own page script, Mock scenarios and entry HTML. Keep `scriptOrder[0]` as the network guard, keep `componentMap` traceable to real components, and keep the entry openable through `file://` — no `type="module"`, no ESM, no CDN. There is no build step, so report `structure`/`directFile` verification instead of a build result.
-- For **project-native**, follow Change-local incremental generation and Mock, preview and fidelity gate. Verify the selected base with `CheckFreshness` or equivalent; record `baseReference`, source/Mock entries, commands/cwd and actual evidence. Missing or stale bases route to `/fp-prototype-init`; PRD cannot build or overwrite the shared base. Do not silently fall back to HTML.
-- For **standalone-html**, preserve the old single-file HTML/CSS/JS, no-CDN and local-Mock behavior. It is a deliberate single-file lightweight mode, not the default substitute for an existing framework.
-- Mode is a user choice, never a failure fallback: a missing builder or a failed build does not authorize switching to `static-modular`, and choosing `static-modular` does not authorize skipping `componentMap` or visual-source checks.
-- Apply current project frontend rules and real components/styles through `fp-frontend-spec`; Figma/screenshots and prototype-style provide confirmed constraints, not permission to ignore the current framework. Do not copy a project-family example's standalone output choice into a native project.
-- Every confirmed control/field/action must be operable, validation visible, and required loading/empty/success/error/permission states demonstrable. If intentionally static, record why in prototype source; the PRD records only which product conclusions the prototype confirmed and what it did not cover. Unknown business rules return to the interview.
-- All business data/state is local Mock; no real backend calls. Native build/preview/network/fidelity verification is separate from real E2E. If a required check cannot run, report the gap rather than completion.
-
-### Prototype Style Consumption and Extraction
-
-Read `fp-docs/settings/prototype-style.md` when present. In native mode, real components/tokens/styles are the rendering source; style settings add approved constraints rather than a second handwritten UI. Missing style settings do not justify neutral replacements for known existing components.
-
-For an explicitly chosen greenfield/standalone prototype with no visual source, use confirmed neutral defaults. After its first accepted prototype, recommend `/fp-init` or a separately approved settings update to extract reusable style. `fp-prd` must not write `settings/prototype-style.md` or `fp-docs/manifest.md`, and it must not offer to re-extract an already registered native base on every requirement.
-
 ## Self-Review
 
-Run the structure, product-language, business-closure, and document-readability checklists in `${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prd-template.md` over the complete logical PRD. For split form, parse the fragment manifest, read every listed fragment in exact order, reject missing/unindexed/duplicate-owner fragments, and run all four checklists plus the same logical template validation over the manifest-ordered logical PRD. Repair presentation defects using confirmed content. If a failure exposes an unresolved product decision, return to `fp-prd-grill-me` and obtain an updated confirmation summary before revising; do not invent rules to make the checklist pass. Report completion only after all four checklists pass.
+Run the structure, product-language, business-closure, and document-readability checklists in `${CLAUDE_PLUGIN_ROOT}/skills/fp-prd/prd-template.md` over the complete logical PRD. For split form, parse the fragment manifest, read every listed fragment in exact order, reject missing/unindexed/duplicate-owner fragments, and run all four checklists plus the same logical template validation over the manifest-ordered logical PRD. Follow Invalid Output Recovery for defects. If a failure exposes an unresolved product decision, return to `fp-prd-grill-me` and obtain an updated confirmation summary before revising. Report completion only after all four checklists pass.
 
 ## Invalid Output Recovery
 
-If self-review finds structural drift or product-language leakage, do not report completion. Rewrite the selected canonical form to conform exactly to Mandatory PRD Structure while preserving confirmed content, converting implementation detail into product language or moving it to its owning artifact. If the resolved prototype lacks confirmed interactions, update its source and rerun required prototype checks before reporting.
+全文检查只在本次批准范围内自动修复。若其他章节、分片或原型也需要改动，保留未授权内容，列明问题和最小修订差异，等待另行批准。排除缺陷并通过全文自检前不得报告完成。
+
+Within that scope, correct structural drift or product-language leakage using the Mandatory PRD Structure and confirmed content. Remove implementation detail from product prose. Repair confirmed interactions only for an approved prototype and rerun its applicable checks.
 
 ## Output
 

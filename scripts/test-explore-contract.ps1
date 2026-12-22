@@ -90,6 +90,27 @@ Assert-Condition (Test-Path $commandPath) 'commands/fp-explore.md is missing'
 $skillText = Read-Utf8 $skillPath
 $commandText = Read-Utf8 $commandPath
 
+# 按实际路由核验分支。其他分支或主入口的副本不能替代缺失的按需资源。
+$branches = @{}
+foreach ($name in @('standalone', 'quick', 'prd-facts', 'start-routing', 'research')) {
+    $reference = "skills/fp-explore/references/$name.md"
+    $pointer = '`${CLAUDE_PLUGIN_ROOT}/' + $reference + '`'
+    $route = @($skillText -split '\r?\n' | Where-Object { $_.Contains($pointer) })
+    Assert-Condition ($route.Count -eq 1 -and $route[0].Contains(('`' + $name + '`'))) "missing or ambiguous $name route"
+    $branches[$name] = Read-Utf8 (Join-Path $root $reference)
+    Assert-Condition (-not $branches[$name].Contains('fp-eli5')) "$name must remain unaware of fp-eli5"
+}
+foreach ($detail in @('External research request:', 'initial candidate paths: 8', '### Empty standalone input')) {
+    Assert-Condition (-not $skillText.Contains($detail)) "fp-explore eagerly includes $detail"
+}
+$researchFields = @('Exact question', 'Why local evidence is insufficient', 'Allowed sources or domains',
+    'Maximum sources', 'Version or recency requirement', 'Repository terms allowed in queries', 'Expiration')
+$envelope = [regex]::Match($branches.research, '(?ms)^External research request:\r?\n(.+?)^```').Groups[1].Value
+Assert-FieldsInOrder $envelope $researchFields 'external research approval'
+Assert-Condition ($envelope.Contains('Maximum sources: 1-5, default 3')) 'external research must retain the source limit'
+Assert-Condition ($branches.standalone.Contains('### Empty standalone input')) 'missing bounded empty input orientation'
+Assert-Condition ($branches['start-routing'].Contains('start-reusable-context')) 'start-routing must provide evidence for both routes'
+
 $invokeFields = @(
     'profile', 'objective', 'caller', 'active-slug', 'caller-owned-context',
     'scope-include', 'scope-exclude', 'budget-profile', 'return-shape',
@@ -150,27 +171,28 @@ foreach ($anchor in @(
     'candidate paths',
     'local read windows',
     'unbounded application-file reads',
-    'quick-local-read-windows',
-    'Non-empty standalone uses `standard` as its default budget',
     'not an explicit request for comprehensive full-file review',
     'Any tool that returns application-file content follows the same accounting by semantic effect',
-    'use the precedence `quick-local-read-windows`',
-    'Do not use Bash to dump a whole file',
-    'quick does not spawn subagents for a single search problem'
+    'Do not use Bash to dump a whole file'
 )) {
     Assert-Condition ($skillText.IndexOf($anchor, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) "progressive reading contract is missing $anchor"
 }
+Assert-Condition ($branches.standalone.Contains('Non-empty standalone uses `standard` as its default budget')) 'missing standalone default budget'
 foreach ($anchor in @(
     'initial candidate paths: 8',
     'local read windows: 8',
-    'unbounded application-file reads: 1'
+    'unbounded application-file reads: 1',
+    'use the precedence `quick-local-read-windows`',
+    'quick does not spawn subagents for a single search problem',
+    'The unbounded read is not a quota',
+    'complete`, `partial`, or `blocked',
+    'start-reusable-context', 'gap-only'
 )) {
-    Assert-Condition ($skillText.IndexOf($anchor, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) "quick progressive budget is missing $anchor"
+    Assert-Condition ($branches.quick.Contains($anchor)) "quick exploration is missing $anchor"
 }
-Assert-Condition ($skillText.Contains('The unbounded read is not a quota')) 'quick unbounded-read limit is being presented as a quota'
 Assert-Condition ($skillText.Contains('state the missing evidence')) 'full-file escalation does not require a concrete evidence gap'
 Assert-Condition ($skillText.Contains('why search or ranged windows cannot resolve it')) 'full-file escalation does not explain why targeted inspection is insufficient'
-Assert-Condition ($skillText.Contains('complete`, `partial`, or `blocked')) 'quick limit exhaustion does not preserve deterministic statuses'
+Assert-Condition ($skillText.Contains('On exhaustion') -and $skillText.Contains('List uninspected areas')) 'common budgets must report gaps on exhaustion'
 
 foreach ($mutation in @(
     'After a broad search, full-file read all matching candidates.',
@@ -320,7 +342,16 @@ foreach ($anchor in @(
 Assert-Condition ($quickCommand.Contains('内部交接')) 'fp-quick command checksum lacks internal handoff ownership'
 Assert-Condition (-not $quickSkill.Contains('<!-- fp-explore-return')) 'fp-quick must consume, not duplicate the return schema'
 
-foreach ($gate in @('fp-docs/changes/', '等待明确确认', '验证')) {
+# 分流授权和计划批准是两个不同的决定。上游证据只能通过现有调用字段进入 quick。
+$quickInvoke = Get-CommentBlock $quickSkill 'fp-explore-invoke'
+$quickHandoff = [regex]::Match($startSkill, '(?ms)^### Quick handoff\s*(.*?)(?=^#{2,3} |\z)').Value
+Assert-Condition ($quickHandoff -match '(?s)explicit user choice.*?fp-quick.*?start-reusable-context') 'quick route lacks an explicit choice before forwarding context'
+foreach ($anchor in @('已核实的事实', '源码及测试位置', '工作区状态', '未查项', '推断', '不传变更文档', '内联计划批准')) {
+    Assert-Condition ($quickHandoff.Contains($anchor)) "quick handoff lost $anchor"
+}
+Assert-Condition ($branches.quick -match '不能确认新鲜度[^。]+只查相关位置') 'quick must recheck uncertain upstream evidence'
+Assert-Condition ($quickInvoke -match 'caller-owned-context:[^:]*start-reusable-context[^:]*scope-include:') 'quick lost optional upstream evidence'
+foreach ($gate in @('fp-docs/changes/', '等待明确确认', '验证', '分流选择不等于', '两行', '三行', '跳过原因', '未验证')) {
     Assert-Condition ($quickSkill.Contains($gate)) "fp-quick lost caller-owned gate $gate"
 }
 
@@ -332,21 +363,24 @@ foreach ($pluginResource in @(
     Assert-Condition ($skillText.Contains($pluginResource)) "fp-explore lacks official Claude plugin resource anchor: $pluginResource"
 }
 
+$workspace = Read-Utf8 (Join-Path $root 'skills\_shared\workspace-rules.md')
+$loader = [regex]::Match($workspace, '(?ms)^### fp-explore loader\s*(.*?)(?=^#{2,3} |\z)').Value
+foreach ($anchor in @('运行时原生技能机制', '可调用的 `Skill` tool', '`available skills` 元数据',
+        '已安装的 FeaturePilot 分发目录', '只有两种机制都无法', '不得搜索消费者项目', 'fp:fp-explore')) {
+    Assert-Condition ($loader.Contains($anchor)) "shared fp-explore loader is missing $anchor"
+}
 foreach ($callerSkill in @(
-    @{ Name = 'fp-prd'; Text = $prdSkill },
-    @{ Name = 'fp-start'; Text = $startSkill },
-    @{ Name = 'fp-quick'; Text = $quickSkill }
+    @{ Name = 'fp-prd'; Text = $prdSkill; Profile = 'prd-facts' },
+    @{ Name = 'fp-start'; Text = $startSkill; Profile = 'start-routing' },
+    @{ Name = 'fp-quick'; Text = $quickSkill; Profile = 'quick' }
 )) {
-    foreach ($anchor in @(
-        '运行时原生技能机制',
-        '可调用的 `Skill` tool',
-        '`available skills` 元数据',
-        '已安装的 FeaturePilot 分发目录',
-        '只有两种机制都无法',
-        '不得搜索消费者项目'
-    )) {
-        Assert-Condition ($callerSkill.Text.IndexOf($anchor, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) "$($callerSkill.Name) lacks cross-runtime fp-explore loading contract: $anchor"
-    }
+    $invocation = Get-CommentBlock $callerSkill.Text 'fp-explore-invoke'
+    Assert-FieldsInOrder $invocation $invokeFields $callerSkill.Name
+    # 枚举必须整行匹配；前缀相同的未知值或重复字段也应拒绝。
+    $bindings = @($invocation -split '\r?\n' | Where-Object { $_ -match '^(profile|caller|external-research):' })
+    $expected = @("profile: $($callerSkill.Profile)", "caller: $($callerSkill.Name)", 'external-research: not-authorized')
+    Assert-Condition (($bindings -join "`n") -ceq ($expected -join "`n")) "wrong caller/profile or external research authorization for $($callerSkill.Name)"
+    Assert-Condition ($callerSkill.Text.Contains('`${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md`') -and $callerSkill.Text.Contains('fp-explore loader')) "$($callerSkill.Name) is missing the shared loader route"
     Assert-Condition (-not $callerSkill.Text.Contains('If the Skill tool cannot invoke `fp:fp-explore`')) "$($callerSkill.Name) still stops solely because the Skill tool cannot invoke fp-explore"
 }
 
@@ -356,7 +390,8 @@ Assert-Condition ($fullValidator.Contains("'fp-explore'")) 'validate-plugin.ps1 
 
 $measureText = Read-Utf8 (Join-Path $root 'scripts\measure-context.ps1')
 foreach ($anchor in @(
-    'ExplorePublic', 'PrdWithExplore', 'StartWithExplore',
+    'ExplorePublic', 'PrdWithExplore', 'StartWithExplore', 'StartRouting',
+    'references\quick.md', 'references\start-routing.md', 'references\prd-facts.md', 'references\standalone.md',
     'QuickWithExplore', 'QuickLegacyWithPropose',
     'exploreSkillMaxChars', 'explorePublicMaxChars'
 )) {
