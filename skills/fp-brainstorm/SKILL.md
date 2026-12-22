@@ -51,6 +51,7 @@ For a new frontend module, frontend refactor, or new frontend source files, read
 - `choices` 是否进入 migration state；选项经常变化时，必须把“模型层接受 migration”与“serializer/service 校验”作为真实选项交给用户确认，不得擅自统一选择；
 - `JSONField`、文本字段或压缩字段是否符合数据体积与读取方式；
 - 联合索引左前缀是否已覆盖单列查询；
+- `Meta.ordering` 的隐式影响：不把 `Meta.ordering` 当作业务排序契约替代查询侧显式排序；核对已有基类或模型的 `Meta.ordering` 是否污染 `GROUP BY`、无关查询或索引调优，顺序敏感查询须明确显式 `order_by` 与唯一兜底键（如 `id`）；
 - 软删除记录是否继续占用唯一约束，以及该行为是否符合业务含义。
 
 非 Django 项目只执行对应 ORM 与 schema migration 检查，不生成 Django 专属内容。

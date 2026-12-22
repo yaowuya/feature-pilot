@@ -119,7 +119,7 @@ SQL 只供评审，不得执行，也不得标为实库已验证。
 
 #### 技术栈专项结论
 
-（仅记录适用技术栈的专项结论及证据。Django 模型按需覆盖公共 Model/manager/mixin、继承物理表、`verbose_name`、`choices` migration state、字段存储方式、联合索引左前缀和软删除唯一性；非 Django 项目记录对应 ORM/schema 结论，不生成 Django 占位内容。）
+（仅记录适用技术栈的专项结论及证据。Django 模型按需覆盖公共 Model/manager/mixin、继承物理表、`verbose_name`、`choices` migration state、字段存储方式、联合索引左前缀、`Meta.ordering` 与显式确定性排序边界和软删除唯一性；非 Django 项目记录对应 ORM/schema 结论，不生成 Django 占位内容。）
 
 ### 接口、权限与兼容边界
 

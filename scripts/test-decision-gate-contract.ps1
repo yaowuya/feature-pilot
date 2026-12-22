@@ -387,6 +387,8 @@ Assert-Anchors $djangoChecks @(
     'abstract、proxy 和 multi-table inheritance'
     '`choices` 是否进入 migration state'
     '联合索引左前缀'
+    'Meta.ordering'
+    '唯一兜底键'
     '不得擅自统一选择'
     '非 Django 项目只执行对应 ORM 与 schema migration 检查'
     '设计正文必须记录证据路径和最终结论'
