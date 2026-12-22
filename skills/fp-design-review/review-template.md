@@ -6,7 +6,7 @@ Write only `fp-docs/changes/<slug>/review.md`. It is the change-root unique revi
 
 Generate applicable sections only. Omit an inapplicable data/state/interface/frontend section instead of writing empty boilerplate. Never omit the opening conclusion, business/technical mainline, core-object responsibilities, risks and validation, review order, conclusion record, or design entry.
 
-决策统计、数据变更、接口变更、评审关注点、建议评审顺序和建议抽查路径必须融入下列完整评审结构；不得复制决策正文，不得编造设计事实。
+决策统计、整体架构、数据模型、完整接口契约、核心状态流转、评审关注点、建议评审顺序和建议抽查路径必须融入下列完整评审结构；直接投影人工审阅友好的核心设计内容，不得复制决策正文，不得编造设计事实。
 
 ````markdown
 # <功能描述> — 开发设计评审
@@ -25,9 +25,17 @@ Generate applicable sections only. Omit an inapplicable data/state/interface/fro
 
 ## 业务和技术主线
 
-<按触发、处理、状态变化、结果与失败收束说明完整主线；只提炼设计已有内容。>
+<按触发、处理、状态变化、结果与失败收束说明完整主线；在主线中提炼最简单可行方案、复用点和新增复杂度的当前必要性，链接相应 design owner；只提炼设计已有内容。>
 
-<在主线中提炼最简单可行方案、复用点和新增复杂度的当前必要性，链接相应 design owner。>
+### 整体架构与调用链
+
+```text
+<直接精确投影 canonical design 中的整体架构图（ASCII 或 Mermaid）；设计无图示时按已确认架构边界用紧凑 ASCII 图呈现，不得编造未确认组件。>
+```
+
+| 触发场景 | 核心调用链 | 可观察终态 | 设计依据 |
+| --- | --- | --- | --- |
+| <场景/入口> | <端到端调用路径> | <持久化/返回/失败收束> | <design 锚点> |
 
 ## 核心对象与职责
 
@@ -61,17 +69,11 @@ Generate applicable sections only. Omit an inapplicable data/state/interface/fro
 | --- | --- | --- | --- | --- | --- |
 | <仅在无模型代码时摘录完整字段定义> | <类型> | <规则> | <默认值> | <关联或约束> | <design 锚点> |
 
-### 物理存储、继承与重复存储
+### 物理存储、继承与关键取舍
 
-| 逻辑对象 | 物理表/存储 | 继承字段来源 | 主键与关联键 | 重复存储结论 |
+| 逻辑对象 | 物理表/存储 | 继承来源与主键/关联 | 关键字段或存储取舍 | 重复存储结论 |
 | --- | --- | --- | --- | --- |
-| <对象> | <表或存储> | <基类/mixin/无> | <主键、外键或引用> | <结论> |
-
-### 字段与存储取舍
-
-| 字段或存储选择 | 最终方案 | 主要取舍 | 项目证据 |
-| --- | --- | --- | --- |
-| <文本/JSON/压缩/关联等选择> | <方案> | <数据体积、读写与维护影响> | <design 锚点> |
+| <对象> | <表或存储> | <基类/mixin、主键或引用键> | <文本/JSON/压缩等方案与读写取舍> | <结论> |
 
 ### 查询模式与索引映射、约束与迁移
 
@@ -81,19 +83,33 @@ Generate applicable sections only. Omit an inapplicable data/state/interface/fro
 
 <补充唯一约束、软删除语义、migration 和回滚影响；不得重新设计。>
 
+## 接口、权限和兼容边界
+
+### 接口清单与契约
+
+<直接投影 canonical design 中已确认的 HTTP/RPC 接口清单与跨端/宿主公共接口方法，避免用抽象分组替代具体契约。>
+
+| 接口/方法 | 入口/路径或签名 | 核心输入与输出 | 权限与隔离边界 | 设计依据 |
+| --- | --- | --- | --- | --- |
+| <接口名称或公共方法> | <Method Path 或方法签名> | <必填参数、返回摘要与关键限制> | <角色/权限点/新旧边界> | <design 锚点> |
+
+<如有关键并发控制或幂等字段（如乐观锁序号）跨接口流转规则，或响应封装与错误码边界，在此以紧凑矩阵或短段补充。>
+
 ## 状态、并发和执行流程
 
-<仅在适用时生成；说明状态入口、并发控制、执行顺序、失败恢复和可观察结果。>
+<仅在适用时生成；用状态流转表说明允许原状态、成功/失败终态与并发字段变化，并补充关键执行顺序、失败恢复与外部调用保护边界。>
 
-## 接口、权限和旧入口隔离
-
-| 接口/入口 | 主键或资源 | 权限 | 兼容或隔离边界 | 设计依据 |
+| 触发事件/操作 | 允许原状态 | 成功终态与并发变更 | 失败/异常收束 | 设计依据 |
 | --- | --- | --- | --- | --- |
-| <接口或入口> | <标识> | <角色/权限点> | <新旧边界> | <design 锚点> |
+| <操作> | <原状态> | <目标状态与并发校验变化> | <回滚/保留原状态/拦截原因> | <design 锚点> |
 
 ## 前端方案
 
-<仅在适用时生成；说明页面、组件、状态、路由、视觉来源和可执行 Visual Checks。>
+<仅在适用时生成；直接投影菜单/路由结构、核心页面状态与交互规则、关键组件复用边界和可执行 Visual Checks 重点，避免写成跳转提纲。>
+
+| 页面/视图 | 路由与入口 | 核心交互与状态边界 | 复用组件与视觉依据 | 设计依据 |
+| --- | --- | --- | --- | --- |
+| <页面/弹窗> | <路径/菜单位置> | <搜索/表单/校验/权限/异常行为> | <复用组件、Visual Source 与关键 Visual Checks> | <design 锚点> |
 
 ## 主要风险、迁移、发布和验证
 
@@ -133,21 +149,21 @@ Generate applicable sections only. Omit an inapplicable data/state/interface/fro
 - `design/00-index.md`
 ````
 
-`review.md` is a review document, not a decision record or second design owner. Decision Ledger is summarized by count only;不得复制 Decision Ledger rows，不得机械复制设计正文。字段定义只可从已确认设计精确摘录，并由模型代码或完整字段定义表之一承载；不得自行补充字段或推导代码。
+`review.md` is a review document, not a decision record or second design owner. Decision Ledger is summarized by count only;不得复制 Decision Ledger rows，不得机械复制叙述性设计正文。面向人工评审的高可读性核心内容（整体架构图与调用链、模型代码或完整字段定义表之一、完整接口清单与公共接口签名、状态流转表、前端菜单/路由与核心交互表）应从已确认设计精确投影，不得自行补充字段、编造组件或退化成空泛跳转提纲；SQL 草案仍由后端详细设计持有，`review.md` 不展示 SQL 代码块。
 
-The complete file must remain within 500 lines and 30,000 characters. If deduplication and links cannot keep it within both limits, block instead of truncating because `review.md` has no split form.
+The complete file must remain within 500 lines and 30,000 characters. If deduplication and links cannot keep it within both limits, block instead of truncating because `review.md` has no split form. 当大型双端设计逼近上限时，优先完整保留整体架构图与调用链、数据模型、完整接口清单、状态流转与风险验证；优先精简抽查行号、重复背景叙述与低价值元指引。
 
-复选框只用于验证清单和最终评审结论。正文、表格、模型代码和解释各自承担不同职责，不重复同一事实。设计入口只出现一次。
+复选框只用于验证清单和最终评审结论。正文、表格、图示、模型代码和解释各自承担不同职责，不重复同一事实。设计入口只出现一次。
 
 ## Document readability self-review
 
-- 第一段直接给出结果，主线先于局部细节。
+- 第一段直接给出结果，主线、整体架构、数据模型和接口契约直接可评审，不依赖反复跳转设计原文。
 - 标题最多三级；段落不超过 7 行，并优先控制在 4 行以内。
 - 必要术语首次出现时使用直白解释；精确技术标识符保持不变。
 - 风险写出具体失败场景、影响和已确认处理，不使用“注意风险”等空泛措辞。
 - 复选框只用于验证清单和最终评审结论。
-- Decision Ledger 只统计，设计事实只提炼，不新增或改变结论。
+- Decision Ledger 只统计，设计事实只精确投影或提炼，不新增或改变结论。
 - 复杂度依据、延后项和代码草图注释只从 canonical design 提炼或精确摘录；依据不足时返回 `fp-brainstorm` 定点修订，不扫描源码或编造方案。
-- 字段定义只由模型代码或完整字段定义表之一承载；物理映射、字段/存储取舍和查询/索引表不重复字段事实。
-- 数据表格、代码和解释不重复表达同一事实。
+- 字段定义只由模型代码或完整字段定义表之一承载；物理存储/取舍表和查询/索引表不重复字段事实。
+- 数据表格、图示、代码和解释不重复表达同一事实。
 - `## 设计入口` 恰好出现一次。

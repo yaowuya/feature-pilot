@@ -154,6 +154,8 @@ return-to: <fp-brainstorm + same D-NNN/checkpoint>
 
 ### 第四步：展示与分离技术设计 (前后端分离)
 
+【立即用工具执行】进入逐节展示前（第二步、第三步架构决策已收敛后），先读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md` 确定落盘章节骨架与高可读性表达载体（不要在第二步、第三步 Socratic 问答期间预加载，也不要在第五步写入门禁前加载共享文档风格契约）。逐节展示直接采用与落盘一致的章节结构和结构化载体（整体架构图、目录树、调用链、数据模型与 SQL、完整接口清单、状态流转表、前端菜单/路由/交互表），实现“所见即所落”。
+
 因为完整的全栈系统设计文档极易过载，涉及多个端时应拆分；但必须按实际范围生成：
 1. **涉及后端时才构建 backend design**：记录 DB 模型、API 契约、底层服务逻辑，并选择 `design/backend.md` 或 `design/backend/00-index.md`。
 2. **涉及前端/UI 时才构建 frontend design**：记录路由表、状态管理方案，并选择 `design/frontend.md` 或 `design/frontend/00-index.md`；如果提供了 Figma，必须写清设计区域对应的项目组件映射和流式布局容器规划（取代绝对定位的 flex/grid 方案）。
@@ -164,6 +166,7 @@ return-to: <fp-brainstorm + same D-NNN/checkpoint>
 新设计产物只允许写入 `fp-docs/changes/<slug>/design/`，不得创建或更新变更根目录下的旧 `design-backend.md` / `design-frontend.md`。
 
 - 写入前选择 form。默认选择 small form。只有预计 small form 超过 500 行或 30,000 字符、用户明确批准 split form，或目标项目设置明确要求 split form 时才拆分；多个 feature、subsystem、page area 或 ownership domain 仅用于已选 split form 的分片边界，不单独触发拆分。不要先生成 monolith 再机械切割。
+- 进入逐节展示前先预估目标端完整内容（含架构图、模型代码、多库 SQL、接口清单与审计元数据）的篇幅：若预计超过 **400 行**或 **24,000 字符**（存在逼近 500 行 / 30,000 字符硬上限而被迫删图压字的风险），应提前向用户说明篇幅风险并推荐 split form，经对应 `D-NNN` 明确批准后再选型；禁止先选 small form 而在落盘时有损压缩已确认内容。
 - Small form：后端完整内容只写入 `design/backend.md`；前端完整内容只写入 `design/frontend.md`，且不得同时创建同名目录。
 - Split form：后端只写 `design/backend/00-index.md` 和 manifest 列出的编号分片，不写 `design/backend.md`；前端只写 `design/frontend/00-index.md` 和 manifest 列出的编号分片，不写 `design/frontend.md`。
 - 每个文件（包括 index 和 fragment）不得超过 **500 lines** 或 **30,000 characters**；任一硬限制将被越过时必须按语义边界继续拆分。这是 fallback limit，不是拆分目标。
@@ -205,18 +208,26 @@ Frontend design 必须让以下三个视觉连续性小节各出现恰好一次�
 
 后端数据模型适用时，逐节确认须展示 `数据模型变更与 SQL`。结合当前模型和迁移证据，按物理表或存储列出表、字段、索引、约束和模型级逻辑或元数据的本次变更，写清每项的变更前后及依据。
 
-- 有关系型表结构变更时，逐项展示对应的 `sql` 草案。注明已确认的目标数据库、方言和影响语法的版本或兼容模式。已确认支持多个库时逐库展示。SQL 供设计评审，不得执行或当作实库验证结果。
+- 有关系型表结构变更时，逐项展示对应的 `sql` 草案。注明已确认的目标数据库、方言和影响语法的版本或兼容模式。已确认支持多个库时必须覆盖全部目标库：DDL 语法完全一致的数据库合并展示 1 份共用 SQL，并在标题或兼容基线表中列明全部适用库及版本；存在方言或字段类型差异的数据库单独展示独立 SQL 块。SQL 供设计评审，不得执行或当作实库验证结果。
 - 只有逻辑或元数据变化且物理表不变时，保留模型变更对照，并写明“无表结构变更”及依据。已证实无模型变更时，写明依据并省略对照表和 SQL。
 - 无法判定是否有模型变更、缺少任一状态的依据，或影响 SQL 的方言信息未确定时，先展示有依据的部分，按既有 `D-NNN` 确认补齐后再确认并写入本节。
 - 变更表和 SQL 与已有模型定义归属同一个后端详细正文 owner。Small form 写入 `design/backend.md`，split form 写入 manifest 登记的数据模型分片。
 
 在现有架构主线、决策和风险章节交代上述复杂度依据与简化边界；验证方案覆盖这些边界。设计中的代码草图同步包含共享工程质量契约要求的 docstring 和必要注释，说明职责、非显然约束及取舍原因，供后续计划与实现沿用；不得用逐行翻译代码充数。
 
-按下方"设计文档格式"逐节展开，**每节展示后等待用户确认**，并将相关 `D-NNN` 更新为有来源和确认凭据的终态。章节审阅不能替代未决决策的逐项确认；任何 `needs-user-confirmation` 必须先被解决。
+按已加载的 `design-template.md` 骨架逐节展开，**每节展示后等待用户确认**，并将相关 `D-NNN` 更新为有来源和确认凭据的终态。章节审阅不能替代未决决策的逐项确认；任何 `needs-user-confirmation` 必须先被解决。
+
+#### 审阅期修订合入闭环
+
+逐节展示与确认期间，用户在任一节提出的修改、补充或边界调整必须即时登记到会话内的**审阅期修订清单（Confirmed Revisions）**，避免在最终落盘时遗漏：
+
+- 每条修订记录：`修订编号（如 R-01）`、`所属章节`、`关联 D-NNN`（若修订改变架构、数据、接口、权限或范围决策，先更新 Decision Ledger 并完成逐项确认）、`修订要点`与`受影响的前序已确认章节`。
+- 每轮修订后即时在当前节回显修改后的关键片段供用户确认；若修订影响前序已确认章节（如更改字段名、并发序号规则、状态枚举或权限边界），同步标出跨节联动并一并合入，不得留下前后口径冲突。
+- 请求写入前授权（`separate write authorization`）时，除选定 `form`、精确目标路径、`design/00-index.md` 入口和待移除旧路径外，必须一并展示本次将合入终稿的全部审阅期修订清单及对应章节（无审阅期修订时明确写 `none`）。
 
 #### Pre-write content confirmation
 
-这里的确认是**写入前内容确认**：用户先按 ID 确认所有 design-required Decision Ledger 行，再确认推荐方案和逐节设计内容，并给出本次 form、exact paths 与 conversion/removal 的 separate write authorization；当前这一次 `fp-brainstorm` 调用才可继续完成模板读取与设计文件写入。它不是 `fp-start` 的写入后产物确认，也不授权进入计划阶段。
+这里的确认是**写入前内容确认**：用户先按 ID 确认所有 design-required Decision Ledger 行，再基于目标模板结构确认推荐方案、逐节设计内容与全部审阅期修订，并给出本次 form、exact paths 与 conversion/removal 的 separate write authorization；当前这一次 `fp-brainstorm` 调用才可继续完成共享风格契约加载与设计文件组装落盘（不再丢弃已确认章节重新起草）。它不是 `fp-start` 的写入后产物确认，也不授权进入计划阶段。
 
 #### No second design finalizer
 
@@ -229,7 +240,7 @@ Frontend design 必须让以下三个视觉连续性小节各出现恰好一次�
 - 已提出 2-3 个方案和 trade-off。
 - 每个 design-required decision ID 都是 `PRD-confirmed`、`code-verified`、`user-confirmed` 或 `not-applicable`，且有 Source 与 Evidence / explicit confirmation；不得把 agent recommendation、代码推断或泛化确认当作用户确认。
 - 用户已按对应 `D-NNN` 明确确认推荐方案或给出替代方案；generic confirmation does not resolve 未决项。
-- 设计章节已按实际涉及端逐节展示。
+- 设计章节已按实际涉及端与目标模板骨架逐节展示并确认；逐节审阅期间记录的全部审阅期修订（Confirmed Revisions）均已汇总展示并确认合入对应章节及受影响的前序章节（无修订时明确为 `none`）。
 - 用户已明确确认可以写入列出的设计文件、选定的 small/split form，以及转换时要移除的 obsolete path；这是在逐项确认之后的 separate write authorization。
 - `needs-user-confirmation blocks writing`：未满足任一条件时，不得创建、覆盖或移除设计产物。
 
@@ -239,15 +250,15 @@ The explicit pre-write gate covers the selected form, exact target paths, `desig
 
 未满足这些条件时，不得创建、覆盖或移除 `design/00-index.md`、任一 end small file、split index、fragment 或 obsolete path。
 
-【立即用工具执行】只有上述门禁全部满足后，才读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md`，再读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md`，并按实际涉及端写入设计文件。每个实际端的 unique detailed owner 写入自己的终态 `### Decision Ledger` 与 `### Pre-write Confirmation Evidence`；所有端共用 globally unique D-NNN sequence，跨端决策只能由一个 owner 持有，其他端只链接。每个 owner 的 `Covered IDs` 必须恰好覆盖自己的台账行。`design/00-index.md` 只记录 ownership，不复制决策正文，且不得持久化 `needs-user-confirmation`。
+【立即用工具执行】只有上述门禁全部满足后，才读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md`（若因续办尚未加载则再读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md`），**直接按已确认的逐节内容与审阅期修订清单组装落盘**，并补齐每个实际端 unique detailed owner 的终态 `### Decision Ledger`、`### Pre-write Confirmation Evidence`（含 `Confirmed review revisions merged` 记录）与 `### 设计范围适用性`。不得抛弃已确认章节从对话重新全文起草，不得删减已确认的架构图、目录树、调用链、接口清单表、状态流转表或关键示例。所有端共用 globally unique D-NNN sequence，跨端决策只能由一个 owner 持有，其他端只链接。每个 owner 的 `Covered IDs` 必须恰好覆盖自己的台账行。`design/00-index.md` 只记录 ownership，不复制决策正文，且不得持久化 `needs-user-confirmation`。
 
 #### Post-write handoff
 
 Post-write verification rejects dual forms, indirect change-index links, incomplete manifests, duplicate visual ownership, hard-limit violations, and residual obsolete paths.
 
-在同一次写入后核验中，核对适用的后端模型变更与 SQL 均在详细正文，且与用户确认的内容一致。
+在同一次写入后核验中，核对适用的后端模型变更与 SQL 均在详细正文且与用户确认一致，并逐条核对全部审阅期修订（Confirmed Revisions）已真实合入目标章节及受影响的前序章节、无旧说法残留，且架构图、目录树、调用链、接口清单等高可读性载体未被有损压缩。
 
-写入后用工具做一次有界核验：`design/00-index.md` 直接链接每个实际端的选定 entry；每端恰有 small 或 split 一种 form；split manifest 中每个 listed fragment 存在且每个 sibling Markdown 被列出一次；所有文件满足 500 lines 与 30,000 characters；视觉三小节各有唯一 owner；转换时 obsolete path 已移除。然后报告实际写入路径并输出：`✅ 设计文件已写入，返回 fp-start 进行产物核验与确认`。不得输出或暗示“进入计划阶段”，不得启动 `fp-plan`；只有外层 `fp-start` 获得写入后产物确认后才能推进阶段。
+写入后用工具做一次有界核验：`design/00-index.md` 直接链接每个实际端的选定 entry；每端恰有 small 或 split 一种 form；split manifest 中每个 listed fragment 存在且每个 sibling Markdown 被列出一次；所有文件满足 500 lines 与 30,000 characters；视觉三小节各有唯一 owner；转换时 obsolete path 已移除。然后报告实际写入路径与已合入审阅期修订条数，并输出：`✅ 设计文件已写入，返回 fp-start 进行产物核验与确认`。不得输出或暗示“进入计划阶段”，不得启动 `fp-plan`；只有外层 `fp-start` 获得写入后产物确认后才能推进阶段。
 
 #### Resume boundary
 
@@ -257,7 +268,7 @@ Post-write verification rejects dual forms, indirect change-index links, incompl
 
 ## 设计文档格式
 
-不要在 Socratic 问答期间加载共享文档风格契约或输出模板。写入门禁通过后，先完整读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md`，再完整读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md`；前端范围还必须保留上文定义的 Visual Source、组件映射和 Visual Checks 契约。
+不要在第二步、第三步 Socratic 问答期间加载输出模板或共享文档风格契约。进入第四步逐节展示前先读取 `${CLAUDE_PLUGIN_ROOT}/skills/fp-brainstorm/design-template.md`，按落盘结构逐节确认；第五步写入门禁全部通过后，再完整读取 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/document-style.md` 做不改变结构与高可读性载体的润色并组装落盘；前端范围还必须保留上文定义的 Visual Source、组件映射和 Visual Checks 契约。
 
 ## 提问原则
 
