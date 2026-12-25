@@ -80,6 +80,10 @@ Antigravity 通过 `.antigravity-plugin/plugin.json` 直接发现共享 `skills/
 
 它们保留独立职责，但完整流程统一从 `fp-start` 进入和恢复。
 
+### 共享确定性脚本（`fp.mjs`）
+
+各流程把可机械判定的检查委托给 `skills/_shared/scripts/fp.mjs`（零依赖 Node.js >= 18 CLI），包括 canonical small/split 布局与依赖环校验、Decision Ledger 与归档门禁、SDD 审查/dispatch 与 Scope Matrix 核验、Git 提交与合并预检、工作区与环境探测、原型结构与 `.gitignore` 保护、UI/E2E 证据与零 Mock 扫描以及覆盖率报告解析。脚本默认只读，需写入时仅在用户确认后显式传 `--apply`；若本机无 Node.js，则不自动安装并回退到原有契约规则。
+
 ## 默认 direct 与显式 SDD
 
 计划确认后，默认执行入口是 `fp-execute`：在当前上下文按任务执行 TDD，并做一次 inline 自审。

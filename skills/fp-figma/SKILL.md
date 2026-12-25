@@ -18,6 +18,16 @@ For a new frontend module, frontend refactor, or new frontend source files, read
 
 **Figma 链接：** 用户在命令中提供的链接。
 
+## Deterministic CLI helpers
+
+```text
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" workspace env-probe --root <project-root> --check browser
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact validate --change fp-docs/changes/<slug> --mode Producer
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" ui-verify check-evidence --change fp-docs/changes/<slug>
+```
+
+If `node` is unavailable, perform the read-only probes and artifact/evidence checks manually without installing Node.js.
+
 ## 基本规则
 
 - `fp-figma` owns FeaturePilot orchestration. Load official Figma prerequisite guidance when a specific MCP call requires it, then return to this workflow.

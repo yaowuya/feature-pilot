@@ -30,6 +30,15 @@ It supports two order modes:
 
 It must not create `proposal.md`, `design.md`, or `tasks/`, and must not enter production implementation or modify shared prototype bases.
 
+## Deterministic CLI helpers
+
+```text
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact resolve --change fp-docs/changes/<slug>
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact validate --change fp-docs/changes/<slug> --mode Producer
+```
+
+When prototype mode is explicitly selected, also run `fp.mjs prototype validate|hash-manifest|gitignore-guard` per `prototype.md` (with `--apply` only after explicit approval). If `node` is unavailable, apply `artifact-layout.md` and `prototype-contract.md` manually without installing Node.js.
+
 ## Product-first contract
 
 `fp-prd` owns a **product-first** interview-to-PRD path. 本契约是该路径的语言、事实和原型边界权威；`fp-prd-grill-me` 拥有提问与分类，`prd-template.md` 拥有写作槽位与自检。

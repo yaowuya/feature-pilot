@@ -1,6 +1,6 @@
 # fp-start 恢复当前变更
 
-按阶段检查当前 slug 的实际产物和本次会话中有据可查的明确确认。仅检查当前阶段与上游，不读取历史 change 或 archive，不新建 slug。遇到第一个未通过的门禁即停，回到所属阶段处理。
+按阶段检查当前 slug 的实际产物和本次会话中有据可查的明确确认。优先运行 `node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact validate --change fp-docs/changes/<slug> --mode Consumer`、`gate check-ledger --stage proposal|design` 与 `review progress-state`（无 `node` 时手工按契约检查）。仅检查当前阶段与上游，不读取历史 change 或 archive，不新建 slug。遇到第一个未通过的门禁即停，回到所属阶段处理。
 
 ## 提案与设计
 

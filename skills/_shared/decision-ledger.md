@@ -50,3 +50,13 @@
 新写入的 proposal/design 必须在其既有 detailed owner 中持久化终态台账和写入前确认记录。终态记录只能保留合格状态，`needs-user-confirmation` **must not persist**。`Covered IDs` 必须列出 every persisted decision ID exactly once，`Outstanding blocking decisions` 必须为 `none`，并记录用户对本次写入的明确授权。`placeholder`, `TBD`, `TODO`, or `unknown` 都不是有效 Source、Evidence 或授权；每条 Evidence 都必须带自己的 concrete decision ID，`user-confirmed` 行还必须带 user selection or message reference，`PRD-confirmed` / `code-verified` 行必须带精确的 canonical source 或 `path:line` 依据。单独的 `ID: user answer` 不是确认凭据；`user-confirmed` Evidence 必须写出 selected value and message reference（可引用本次会话中的精确用户回复）。
 
 恢复时，缺少台账、确认记录、来源/证据，或发现未终态行，都表示写入前确认无法证明。不得把文件存在、旧摘要或助手推荐视为已完成门禁；返回所属阶段，仅补齐缺失 decision ID 的确认或进行用户授权的修订。
+
+## 确定性门禁脚本
+
+校验已落盘的 proposal/design 台账、跨端全局唯一 `D-NNN`、`Covered IDs`、`Outstanding blocking decisions` 及禁用占位词时，优先执行：
+
+```text
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" gate check-ledger --change <change-dir> --stage proposal|design
+```
+
+退出码 `2` 表示门禁未通过，按 JSON `errors` 返回所属阶段定点补齐；无 `node` 时按上文规则手工核对。

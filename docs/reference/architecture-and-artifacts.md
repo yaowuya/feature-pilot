@@ -90,8 +90,16 @@ flowchart LR
 | [`skills/_shared/frontend-reuse-contract.md`](../../skills/_shared/frontend-reuse-contract.md) | 适用前端任务的能力复用、Plan 目录确认、执行交接和 diff 复核 |
 | [`skills/_shared/prototype-contract.md`](../../skills/_shared/prototype-contract.md) | 前端能力识别、原生基座/单 HTML 兼容、Mock 隔离、源码/静态资产、版本及保真证据 |
 | [`skills/_shared/ui-e2e-contract.md`](../../skills/_shared/ui-e2e-contract.md) | UI Delivery Level、视觉/E2E 生命周期、真实浏览器证据和不可豁免门禁 |
+| [`skills/_shared/scripts/fp.mjs`](../../skills/_shared/scripts/fp.mjs) | 零依赖 Node.js（>= 18）确定性脚本 CLI，覆盖产物校验、台账/归档门禁、审查状态、Git 预检、工作区新鲜度、原型校验、UI/E2E 证据与覆盖率解析 |
 
 这些 contract 是 Agent 行为的单一事实源。本文解释它们如何协作，不覆盖其精确措辞。
+
+### 共享确定性脚本（`skills/_shared/scripts/fp.mjs`）
+
+FeaturePilot 把跨流程的确定性检查与计算抽离到零依赖 Node.js ESM CLI [`skills/_shared/scripts/fp.mjs`](../../skills/_shared/scripts/fp.mjs)（`artifact`、`gate`、`review`、`git`、`workspace`、`prototype`、`ui-verify`、`ledger` 八个域），放置在 `skills/_shared/scripts/` 下随五端运行时同步分发：
+
+- **只读默认、显式变更**：默认仅做只读解析与校验，输出结构化 JSON（`{ ok, status, summary, data, errors, warnings }`）；退出码 `0` 表示通过、`2` 表示阻塞门禁、`1` 表示参数或运行错误。带副作用的子命令（如 `artifact sync-overview`、`workspace freshness-update`、`prototype hash-manifest`、`prototype gitignore-guard`）仅在用户批准后配合 `--apply` 写入。
+- **跨端兼容与降级**：`scripts/validate-artifact-layout.ps1` 与 `scripts/validate-prototype.ps1` 作为薄包装委托同一套 Node.js 实现；若目标环境缺少 Node.js（>= 18），流程不静默安装 Node.js，而是报告一次并回退到 `skills/_shared/*.md` 的手工契约检查。
 
 新前端模块、前端重构和新增前端源码使用复用契约；目录按目标项目真实结构识别，能力结论进入既有设计/计划，quick 使用内联计划。新模块在 Plan 阶段展示完整目录树与文件职责，与计划一次确认，执行阶段沿用；普通修复不因此增加文档或审批流程。
 

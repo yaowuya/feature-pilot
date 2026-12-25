@@ -23,6 +23,13 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/_shared/workspace-rules.md` once before actin
 
 ### 第一步：解析设计产物（canonical-first）
 
+优先运行只读校验脚本（无 `node` 时按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` 与 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/decision-ledger.md` 手工执行）：
+
+```text
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact validate --change fp-docs/changes/<slug> --mode Consumer
+node "<plugin-root>/skills/_shared/scripts/fp.mjs" gate check-ledger --change fp-docs/changes/<slug> --stage design
+```
+
 按 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/artifact-layout.md` 以 canonical-first Consumer 解析当前 slug 的 `design/00-index.md` 与每个实际端的选定 entry；split form 严格按 manifest order 读取全部已列分片，出现 unindexed fragment、dual form 或 historical path 即阻塞。
 
 ### 第二步：确认设计门禁证据并提炼评审素材（只读）

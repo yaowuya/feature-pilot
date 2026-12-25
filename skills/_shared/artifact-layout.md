@@ -174,3 +174,14 @@ Consumers and Producers reject:
 Before any phase can continue, an explicitly approved migration must merge or
 transfer required content into exactly one canonical form, delete the obsolete
 file or directory, and pass artifact-layout validation.
+
+## Deterministic CLI
+
+Prefer running the shared zero-dependency CLI instead of manually checking pairs, manifests, size limits, task graphs, or overview counts:
+
+- Resolve & inspect: `node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact resolve --change <change-dir>`
+- Full structural validation: `node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact validate --change <change-dir> --mode Producer|Consumer`
+- Next eligible task: `node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact next-task --change <change-dir>`
+- Recompute two-end overview progress: `node "<plugin-root>/skills/_shared/scripts/fp.mjs" artifact sync-overview --change <change-dir> [--apply]`
+
+Exit code `2` indicates a blocking structural conflict (inspect JSON `errors`). When `node` is unavailable, apply the rules above manually without installing Node.js.

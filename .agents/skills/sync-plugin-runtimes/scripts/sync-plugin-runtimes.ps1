@@ -410,9 +410,20 @@ function Get-ClaudeStatus {
 }
 
 function Get-CodexStatus {
-    param([Parameter(Mandatory)][string]$Selector)
+    param(
+        [Parameter(Mandatory)][string]$Selector,
+        [string]$MarketplaceName
+    )
 
-    $output = Invoke-ExternalCommand -FilePath 'codex' -Arguments @('plugin', 'list')
+    # Scope listing to the target marketplace so Codex CLI does not block querying unrelated remote marketplaces.
+    $arguments = @('plugin', 'list')
+    if (-not $MarketplaceName -and $Selector -match '@(?<marketplace>[^@]+)$') {
+        $MarketplaceName = $matches['marketplace']
+    }
+    if ($MarketplaceName) {
+        $arguments += @('--marketplace', $MarketplaceName)
+    }
+    $output = Invoke-ExternalCommand -FilePath 'codex' -Arguments $arguments
     $pattern = '(?m)^\s*' + [regex]::Escape($Selector) + '\s+(?<status>installed,\s+(?:enabled|disabled)|not installed)\b'
     $match = [regex]::Match($output, $pattern)
     if (-not $match.Success) {

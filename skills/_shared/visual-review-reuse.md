@@ -33,3 +33,12 @@ Append a `Visual revalidation` entry to the existing progress/review evidence, c
 - An affected render/capture/acceptance input requires recapture and fresh independent review of the affected case/state. Unknown impact or changed case scope requires reviewing the full possibly affected scope; unaffected cases need their own complete retention proof. Never broaden an old case's scope, acceptance, source, or fixture under its PASS.
 - A failed eligibility check returns the case to `STATIC_UI_READY` for the next visual review. Preserve SDD `visualAttempt` across commits, sessions, recovery, and reuse checks; increment only immediately before an actual fresh review dispatch. Checking or retaining evidence does not consume or reset attempts. At attempt 3, failure to retain is `BLOCKED`; no fourth dispatch. Apply the existing direct-mode three-attempt limit as well.
 - E2E remains a separate real-browser verification on the current implementation/environment, with its own required coverage, actors/resources, cleanup, and attempt count. Visual retention never inherits, re-dates, or substitutes an earlier E2E PASS, and never waives a required case or archive blocker.
+
+## Deterministic hash and reuse helpers
+
+Prefer running the shared CLI for byte-level SHA-256 input fingerprinting and artifact-hash / changed-path verification:
+
+- Compute sorted input fingerprint: `node "<plugin-root>/skills/_shared/scripts/fp.mjs" ui-verify hash-inputs --root <project-root> --files <csv> [--capture-json '<json>'] [--acceptance-json '<json>']`
+- Check retention eligibility & changed paths: `node "<plugin-root>/skills/_shared/scripts/fp.mjs" ui-verify check-reuse --root <project-root> --manifest <manifest-path> --review <review-path> [--reviewed-head <sha>]`
+
+The CLI verifies static bytes and Git diffs only (`runtime_check_required: true`); real runtime state proof still requires live verification.

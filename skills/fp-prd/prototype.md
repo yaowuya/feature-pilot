@@ -1,6 +1,6 @@
 # PRD 原型交付
 
-先读 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/prototype-contract.md`，按实际选择执行。检测 `prototype.html`、`prototype/manifest.json` 和缺少清单的目录。双形态或残缺时停止。已有原型保留模式，询问修订、替换或转换、取消。已有基座授权不能代替本次批准。
+先读 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/prototype-contract.md`，按实际选择执行。优先用 `node "<plugin-root>/skills/_shared/scripts/fp.mjs" prototype validate --root <project-root> --path <prototype-path> [--check-freshness]`、`prototype hash-manifest` 与 `prototype gitignore-guard [--apply]`（`--apply` 仅在获批后使用；无 `node` 时回退 `validate-prototype.ps1` 或手工规则）检测 `prototype.html`、`prototype/manifest.json` 和缺少清单的目录。双形态或残缺时停止。已有原型保留模式，询问修订、替换或转换、取消。已有基座授权不能代替本次批准。
 
 已有前端的原型渲染默认使用 **static-modular**：复用已确认基座的静态资源，以同技术栈模块化源码和本地 Mock 生成可直接打开的预览，不运行构建。只有用户确认需要真实组件运行时、构建链或框架行为时才选择 **project-native**；**standalone-html** 仅用于用户明确选择的单文件轻量/遗留场景。PRD-first/Prototype-first 不决定渲染技术。创建隔离原型源码不是生产实现授权。
 

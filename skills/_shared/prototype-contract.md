@@ -158,7 +158,12 @@
 
 **迁移**：`static-modular` 只有一个 canonical schema `fp-prototype/v1`，用 `mode` 区分渲染方式。任何自造 schema（例如 `fp-static-prototype/v1`）都不被校验器接受，读到时应报告为 `unsupported schema`，把 `schema` 改为 `fp-prototype/v1` 后重算受影响的 `baseReference.sha256` 与 `sources`/`ownedFiles` 摘要，不要新增第二套 schema。
 
-可运行只读结构校验器：`${CLAUDE_PLUGIN_ROOT}/scripts/validate-prototype.ps1 -ProjectRoot <root> -PrototypePath <relative-manifest-or-prototype.html> [-CheckFreshness]`。它按 `mode` 分派两种字段规则，不执行构建、预览或网络测试；非 PowerShell 运行时按相同 schema/路径/摘要规则检查，不安装 PowerShell 作为运行门槛。
+可运行跨平台只读结构校验器与确定性工具（零依赖 Node.js，兼容 `${CLAUDE_PLUGIN_ROOT}/scripts/validate-prototype.ps1` 包装脚本）：
+- 结构与新鲜度校验：`node "<plugin-root>/skills/_shared/scripts/fp.mjs" prototype validate --root <project-root> --path <relative-manifest-or-prototype.html> [--check-freshness]`
+- 真实 SHA-256 差异核对/刷新：`node "<plugin-root>/skills/_shared/scripts/fp.mjs" prototype hash-manifest --root <project-root> --path <relative-manifest> [--apply]`
+- Git 忽略受管块与逐路径校验：`node "<plugin-root>/skills/_shared/scripts/fp.mjs" prototype gitignore-guard --root <project-root> [--paths <csv>] [--apply]`
+
+它按 `mode` 分派两种字段规则，不执行构建、预览或网络测试；写操作仅在明确批准后加 `--apply`；无 `node` 时按相同 schema/路径/摘要规则手工检查，不安装 Node.js 或 PowerShell 作为运行门槛。
 
 ## Init provisioning and refresh
 

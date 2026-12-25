@@ -24,6 +24,14 @@ If any anchored plugin resource is missing or unreadable, stop, report the exact
 
 `fp-prd`、`fp-start` 和 `fp-quick` 用运行时原生技能机制把各自的结构化块传给 `fp:fp-explore`。优先使用可调用的 `Skill` tool（Cursor/Antigravity 用短名）。不可用时按 `available skills` 元数据或 Cursor/Antigravity 已确认的插件根，从已安装的 FeaturePilot 分发目录读取 `skills/fp-explore/SKILL.md` 全文。只有两种机制都无法解析或读取入口时才报告安装问题并停止。不得搜索消费者项目。已加载的规则在同一上下文复用，每次按新块校验和分流，所需资源缺失按上方锚定规则停止。
 
+### Shared deterministic scripts (`fp.mjs`)
+
+确定性的结构解析、门禁核验、指纹/哈希、Git 预检、终审状态机、原型与覆盖率解析统一收口于零依赖 Node.js CLI：`node "<resolved-plugin-root>/skills/_shared/scripts/fp.mjs" <domain> <command> [flags]`（逻辑路径为 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/fp.mjs`，调用前按上方锚定规则解析真实插件根；非 Claude Code 运行时不得传入未展开的 `${CLAUDE_PLUGIN_ROOT}`）。
+
+- **默认只读**：所有探测/校验子命令不写入任何文件或 Git 状态；显式写操作子命令（如 `artifact sync-overview`、`workspace freshness-update`、`prototype hash-manifest`、`prototype gitignore-guard`）必须传入 `--apply`，且只能在对应用户授权门禁通过后调用。
+- **JSON 与退出码**：标准输出固定为 `{ ok, status, summary, data, errors, warnings }`；`0` = 通过，`2` = 门禁或结构校验未通过（按 `errors` 阻塞或修正），`1` = 参数或环境错误。
+- **无 Node 降级**：若目标环境未安装 `node`（Node >= 18），**不得静默安装 Node.js**；记录一次回退原因并按 `skills/_shared/*.md` 中对应的规范手工核验，不阻塞 FeaturePilot 主流程。
+
 ## Root and read order
 
 1. Treat the target repository root as the FeaturePilot project root. Look for `fp-docs/` only directly under that root; never inherit a parent workspace.

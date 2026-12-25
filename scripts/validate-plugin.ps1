@@ -656,6 +656,11 @@ Assert-Condition (Test-Path $prototypeIgnoreValidator) 'prototype Git ignore tes
 & powershell -NoProfile -ExecutionPolicy Bypass -File $prototypeIgnoreValidator
 Assert-Condition ($LASTEXITCODE -eq 0) 'prototype Git ignore tests failed'
 
+$sharedScriptsValidator = Join-Path $root 'scripts\test-shared-scripts.ps1'
+Assert-Condition (Test-Path $sharedScriptsValidator) 'shared deterministic scripts tests are missing'
+& powershell -NoProfile -ExecutionPolicy Bypass -File $sharedScriptsValidator
+Assert-Condition ($LASTEXITCODE -eq 0) 'shared deterministic scripts tests failed'
+
 $prdSkillPath = Join-Path $root 'skills\fp-prd\SKILL.md'
 $prdSkillText = Read-Utf8 $prdSkillPath
 $prdFrontmatter = [regex]::Match($prdSkillText, '(?s)\A---\r?\n(?<body>.*?)\r?\n---')
